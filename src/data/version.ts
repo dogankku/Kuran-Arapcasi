@@ -1,7 +1,8 @@
-export const APP_VERSION = "2.1.0";
+export const APP_VERSION = "2.1.1";
 export const BUILD_DATE = "2026-12-01";
-export const BUILD_TIME = "17:00";
+export const BUILD_TIME = "18:00";
 export const CHANGELOG = [
+  { version: "2.1.1", date: "2026-12-01", time: "18:00", note: "iPhone düzeltmesi: Kur'an Oku ekranının alt kontrolleri Safari'nin alt çubuğunun altında kalıp dokunulamıyordu; ekran artık görünen alana göre boyutlanıyor. Alt menüye Kur'an Oku eklendi, aşağı kaydırınca da ulaşılabiliyor." },
   { version: "2.1.0", date: "2026-12-01", time: "17:00", note: "Yeni: Ben okuyayım. Kur'an Oku ekranında kendi sesinle oku; okuduğun kelime takip edilir, yanlış, atlanan ve fazladan okunan kelimeler ile atlanan bölümler işaretlenir, sonunda hata listesi çıkar. Tilawa motoruyla cihazda çalışır, ses hiçbir yere gönderilmez (ilk kullanımda ~25-70 MB model indirilir). Hafız ok takibindeki kayma düzeltildi: duraklama işaretleri (ۚ ۖ ۛ) artık kelime sayılmıyor ve 1. ayetin başındaki besmele ayetten ayrıldı." },
   { version: "2.0.0", date: "2026-12-01", time: "15:00", note: "Yeni arayüz: Mushaf teması. Parşömen zemin, zümrüt yeşili ve altın renkler, geometrik yıldız deseni, Amiri (Arapça) ve Cormorant Garamond (başlık) yazı tipleri. Ana ekran yeniden düzenlendi: girişte Nisâ 82 ayeti, halka şeklinde anlama oranı, zümrüt rütbe kartı. Bölüm menüsü telefonda ekranın altına taşındı, geniş ekranda üstte sabit duruyor. Sürüm, Yenile ve Çıkış alt bilgiye alındı. Kur'an Oku ekranı da açık temaya geçti." },
   { version: "1.9.1", date: "2026-11-19", time: "20:30", note: "Yeni görünüm: emoji simgeler yerine İslami motifli simge seti (hilal, Kur'an, kubbe, mihrap, kandil, tesbih, rub el hizb yıldızı), yeni logo, tarayıcı sekmesi ve ana ekran ikonu. Rütbeler artık kendi simgeleriyle gösteriliyor." },

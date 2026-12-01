@@ -438,6 +438,10 @@ export default function DashboardPage() {
 
         {/* NAVİGASYON — telefonda altta sabit, geniş ekranda üstte yapışkan */}
         <nav aria-label="Bölümler" className="app-nav no-scrollbar">
+          <Link href="/hatim" className="app-nav-btn app-nav-read">
+            <span className="pill"><Icon name="kitap" /></span>
+            <span>Kur&apos;an Oku</span>
+          </Link>
           {([
             ["hoca", "Hoca", "mihrap"],
             ["yol", "Yol", "pusula"],
