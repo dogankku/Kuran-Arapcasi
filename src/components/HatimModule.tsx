@@ -577,7 +577,7 @@ export default function HatimModule() {
   return (
     <div
       className="fixed inset-x-0 top-0 h-[100dvh] flex bg-[#F6EFE0] text-white overflow-hidden"
-      style={{ fontFamily: "system-ui, sans-serif" }}
+      style={{ fontFamily: "system-ui, sans-serif", paddingTop: "env(safe-area-inset-top, 0px)" }}
       onClick={() => popup && setPopup(null)}
     >
 

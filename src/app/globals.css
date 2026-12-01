@@ -331,7 +331,8 @@ body {
   background: var(--duo-bg);
   color: var(--duo-text);
   font-family: var(--font-body);
-  /* iOS safe area */
+  /* iOS safe area: üstte saat/çentik, altta home çubuğu */
+  padding-top: var(--safe-top);
   padding-bottom: var(--safe-bottom);
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
