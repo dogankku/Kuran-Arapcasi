@@ -21,7 +21,8 @@ export function PasswordInput({ value, onChange, placeholder, autoComplete }: {
   return (
     <div className="relative">
       <input type={show ? "text" : "password"} value={value} onChange={e => onChange(e.target.value)}
-        placeholder={placeholder} autoComplete={autoComplete} className={`${inputCls} pr-12`} />
+        placeholder={placeholder} autoComplete={autoComplete} className={`${inputCls} pr-12`}
+        autoCapitalize="none" autoCorrect="off" spellCheck={false} />
       <button type="button" onClick={() => setShow(v => !v)} aria-label={show ? "Şifreyi gizle" : "Şifreyi göster"}
         className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white text-lg">
         <Icon name={show ? "gozKapali" : "goz"} size="1.2em" />
@@ -71,7 +72,12 @@ export default function AuthModal({ onSuccess }: Props) {
     e.preventDefault();
     setError(""); setInfo("");
     const mail = email.trim().toLowerCase();
-    if (!isEmail(mail)) { setError("Geçerli bir e-posta adresi gir."); return; }
+    if (!isEmail(mail)) {
+      setError(mode === "login" && mail && !mail.includes("@")
+        ? "Giriş kullanıcı adıyla değil, kayıt olurken yazdığın e-posta adresiyle yapılır."
+        : "Geçerli bir e-posta adresi gir.");
+      return;
+    }
     if (!supabase) { setError("Giriş sistemi henüz yapılandırılmamış."); return; }
 
     if (mode === "forgot") {
@@ -168,9 +174,10 @@ export default function AuthModal({ onSuccess }: Props) {
               </div>
             )}
             <div>
-              <label className="block text-stone-300 text-sm font-medium mb-1.5">E-posta</label>
+              <label className="block text-stone-300 text-sm font-medium mb-1.5">E-posta{mode === "login" && <span className="font-normal text-stone-500"> (kullanıcı adı değil)</span>}</label>
               <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="ornek@email.com"
-                autoComplete="email" inputMode="email" className={inputCls} />
+                autoComplete="email" inputMode="email" className={inputCls}
+                autoCapitalize="none" autoCorrect="off" spellCheck={false} />
             </div>
             {mode !== "forgot" && (
               <div>
