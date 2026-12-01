@@ -1,0 +1,1 @@
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,1550,a=>{a.q("/Kuran-Arapcasi/_next/static/media/ort.all.bundle.min.0f5qnet1z~i41.mjs")},36444,a=>{a.q("/Kuran-Arapcasi/_next/static/media/ort-wasm-simd-threaded.jsep.0fnln83m87-6f.wasm")}]);
