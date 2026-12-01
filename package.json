@@ -9,7 +9,9 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.106.0",
+    "@tilawa/core": "2.0.1",
     "next": "latest",
+    "onnxruntime-web": "1.30.0",
     "react": "latest",
     "react-dom": "latest"
   },

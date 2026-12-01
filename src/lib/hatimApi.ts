@@ -49,7 +49,7 @@ function ssSet(key: string, value: unknown): void {
 export async function fetchSurahVerses(ch: number): Promise<VerseText[]> {
   if (memTextCache.has(ch)) return memTextCache.get(ch)!;
 
-  const ssKey = `hatim_text_${ch}`;
+  const ssKey = `hatim_text_v2_${ch}`;
   const cached = ssGet<VerseText[]>(ssKey);
   if (cached) { memTextCache.set(ch, cached); return cached; }
 
@@ -68,12 +68,21 @@ export async function fetchSurahVerses(ch: number): Promise<VerseText[]> {
     }
   }
 
-  const verses: VerseText[] = (arabicData.data.ayahs as Array<{numberInSurah:number;text:string}>).map(a => ({
-    n: a.numberInSurah,
-    ar: a.text,
-    tr: trMap[a.numberInSurah] ?? "",
-    words: a.text.split(/\s+/).filter(Boolean),
-  }));
+  const verses: VerseText[] = (arabicData.data.ayahs as Array<{numberInSurah:number;text:string}>).map(a => {
+    let words = a.text.split(/\s+/).filter(Boolean);
+    // alquran.cloud, 1. ayetin başına besmeleyi ekliyor (Fatiha ve Tevbe hariç).
+    // Besmele ekranda ayrıca gösterildiği için ayetten çıkarılır; böylece kelime
+    // sıraları hafız zamanlamaları ve Tilawa ile aynı olur.
+    if (ch !== 1 && ch !== 9 && a.numberInSurah === 1 && words.length > 4 && words[0].startsWith("بِسْمِ")) {
+      words = words.slice(4);
+    }
+    return {
+      n: a.numberInSurah,
+      ar: words.join(" "),
+      tr: trMap[a.numberInSurah] ?? "",
+      words,
+    };
+  });
 
   memTextCache.set(ch, verses);
   ssSet(ssKey, verses);
@@ -143,4 +152,18 @@ export async function fetchWordTimings(
 
   memTimingCache.set(cacheKey, map);
   return map;
+}
+
+/** Duraklama işaretleri (ۚ ۖ ۛ ۞ …) ayrı kelime değildir; harf içeren parçalar gerçek kelimedir. */
+const ARABIC_LETTER = /[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF]/;
+
+/**
+ * Ayetteki gerçek kelimelerin, ekrandaki parça dizisindeki konumları.
+ * Gerçek kelime sırası (0 tabanlı) → `words` içindeki indeks.
+ * Hafız zamanlamaları (quran.com) ve Tilawa duraklama işaretlerini saymaz.
+ */
+export function realWordIndices(words: string[]): number[] {
+  const out: number[] = [];
+  words.forEach((w, i) => { if (ARABIC_LETTER.test(w)) out.push(i); });
+  return out;
 }
