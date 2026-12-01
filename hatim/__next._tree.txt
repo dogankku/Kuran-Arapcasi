@@ -1,2 +1,3 @@
-:HL["/Kuran-Arapcasi/_next/static/chunks/177swjjd.0_de.css","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"hatim","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}},"staleTime":300,"buildId":"5LRIeIxnGdHlkdQKySqAX"}
+:HL["/Kuran-Arapcasi/_next/static/chunks/02nl9k.tdf8d-.css","style"]
+:HL["https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap","style"]
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"hatim","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}},"staleTime":300,"buildId":"q5pKRmhZJGod3sf4XEot9"}
