@@ -576,7 +576,7 @@ export default function HatimModule() {
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div
-      className="flex h-screen bg-[#F6EFE0] text-white overflow-hidden"
+      className="fixed inset-x-0 top-0 h-[100dvh] flex bg-[#F6EFE0] text-white overflow-hidden"
       style={{ fontFamily: "system-ui, sans-serif" }}
       onClick={() => popup && setPopup(null)}
     >
@@ -643,7 +643,7 @@ export default function HatimModule() {
         </div>
 
         {/* Verses */}
-        <main className="flex-1 overflow-y-auto px-4 py-4">
+        <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4">
           {loading && (
             <div className="flex flex-col items-center justify-center h-48 gap-4">
               <div className="w-8 h-8 rounded-full border-2 border-amber-500 border-t-transparent animate-spin" />
@@ -679,7 +679,7 @@ export default function HatimModule() {
         </main>
 
         {/* Footer controls */}
-        <footer className="shrink-0 border-t border-[#E3D3AE] bg-[#FBF5E8] px-4 py-3">
+        <footer className="shrink-0 border-t border-[#E3D3AE] bg-[#FBF5E8] px-4 pt-3" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
           {/* Mod seçici: hafızı dinle / ben okuyayım */}
           <div role="tablist" aria-label="Okuma modu" className="grid grid-cols-2 gap-1 p-1 mb-3 rounded-xl bg-[#F1E7CF]">
             <button role="tab" aria-selected={!reciteOpen}
@@ -721,7 +721,13 @@ export default function HatimModule() {
           {/* Controls row */}
           <div className="flex items-center justify-between gap-3">
             {/* Speed — includes 0.5× for beginners */}
-            <div className="flex gap-1">
+            {/* Telefonda tek düğme: dokundukça hız değişir */}
+            <button
+              onClick={() => setSpeed(v => { const l = [0.5, 0.75, 1, 1.25, 1.5]; return l[(l.indexOf(v) + 1) % l.length]; })}
+              aria-label={`Okuma hızı ${speed}×, değiştirmek için dokun`}
+              className="sm:hidden min-w-12 min-h-10 text-sm px-2 rounded-xl border border-amber-500/50 text-amber-300 bg-amber-500/20"
+            >{speed}×</button>
+            <div className="hidden sm:flex gap-1">
               {([0.5, 0.75, 1, 1.25, 1.5] as const).map(s => (
                 <button
                   key={s}
