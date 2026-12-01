@@ -69,7 +69,7 @@ export default function AccountModal({ user, mode, onClose, onLogout, onUsername
                 <input value={name} onChange={e => setName(e.target.value)} maxLength={40}
                   className="flex-1 min-w-0 bg-stone-900/70 border border-stone-700 focus:border-emerald-500/60 rounded-xl px-4 py-2.5 text-white outline-none text-sm" />
                 <button type="submit" disabled={loading === "name"}
-                  className="px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold disabled:opacity-60">
+                  className="px-4 rounded-xl bg-emerald-600 hover:bg-emerald-400 text-[#FFFBF2] text-sm font-semibold disabled:opacity-60">
                   {loading === "name" ? "..." : "Kaydet"}
                 </button>
               </div>

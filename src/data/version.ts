@@ -1,7 +1,8 @@
-export const APP_VERSION = "1.9.1";
-export const BUILD_DATE = "2026-11-19";
-export const BUILD_TIME = "20:30";
+export const APP_VERSION = "2.0.0";
+export const BUILD_DATE = "2026-12-01";
+export const BUILD_TIME = "15:00";
 export const CHANGELOG = [
+  { version: "2.0.0", date: "2026-12-01", time: "15:00", note: "Yeni arayüz: Mushaf teması. Parşömen zemin, zümrüt yeşili ve altın renkler, geometrik yıldız deseni, Amiri (Arapça) ve Cormorant Garamond (başlık) yazı tipleri. Ana ekran yeniden düzenlendi: girişte Nisâ 82 ayeti, halka şeklinde anlama oranı, zümrüt rütbe kartı. Bölüm menüsü telefonda ekranın altına taşındı, geniş ekranda üstte sabit duruyor. Sürüm, Yenile ve Çıkış alt bilgiye alındı. Kur'an Oku ekranı da açık temaya geçti." },
   { version: "1.9.1", date: "2026-11-19", time: "20:30", note: "Yeni görünüm: emoji simgeler yerine İslami motifli simge seti (hilal, Kur'an, kubbe, mihrap, kandil, tesbih, rub el hizb yıldızı), yeni logo, tarayıcı sekmesi ve ana ekran ikonu. Rütbeler artık kendi simgeleriyle gösteriliyor." },
   { version: "1.9.0", date: "2026-11-19", time: "15:00", note: "Yeni: Hoca. Seviye testiyle bildiklerini atlayıp eksik olduğun yerden başlayan, kişisel günlük plan (10/25/60 dk) kuran uygulama içi Kur'an hocası. İki yol: Okuma (28 harf, harekeler, sükun, med, şedde, tenvin, el- takısı, tecvid kuralları, Fatiha ve 11 kısa surede ayet ayet pratik) ve Anlama (420 kelime sırayla, araya gramer ve ayet analizleri). Yanlışlar eksik listesine düşer ve tekrar edilir; biten dersler aralıklı tekrar takvimine girer. Örnekler hafız sesiyle (kelime kelime tilavet + Husarî). Kelime seslerinin hiç çalmamasına yol açan adres hatası düzeltildi. Hoca ilerlemesi hesaba kaydedilir." },
   { version: "1.8.0", date: "2026-11-19", time: "13:00", note: "Büyük güncelleme: tüm kart görselleri yeniden kesildi (kaymış/yanlış kelimeye ait kırpmalar düzeltildi, dosya adı karışıklıkları giderildi, slug etiketleri kaldırıldı), eksik 140 kelime için tipografik kart üretildi; 420 kelimenin tamamı görselli. Tek görsel klasörü: public/cards/*.webp. 270 kelimeye gerçek hafıza ipucu, gramer notu, kök ve doğrulanmış ayet örneği (sure:ayet) eklendi. 50 yeni sık kelime (إِلَه، شَيْء، سَبِيل، إِنْسَان، الَّذِي، إِلَّا، يَا، آتَى، أَقَامَ...). Gramer 15→32 konu, ayet analizi 15→30. لِمَاذَا→لِمَ, أَغْلَقَ→غَلَّقَ düzeltmeleri." },

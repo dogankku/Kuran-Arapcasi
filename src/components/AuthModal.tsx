@@ -147,7 +147,7 @@ export default function AuthModal({ onSuccess }: Props) {
             <div className="flex gap-2 mb-6 p-1 bg-stone-900/60 rounded-2xl" role="tablist">
               {(["login", "register"] as const).map(m => (
                 <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => switchMode(m)}
-                  className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition ${mode === m ? "bg-emerald-500 text-white shadow-lg" : "text-stone-400 hover:text-white"}`}>
+                  className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition ${mode === m ? "bg-emerald-500 text-[#FFFBF2] shadow-lg" : "text-stone-400 hover:text-white"}`}>
                   {m === "login" ? "Giriş Yap" : "Kayıt Ol"}
                 </button>
               ))}

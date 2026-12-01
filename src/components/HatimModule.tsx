@@ -90,7 +90,7 @@ function WordPopup({
     <div className="fixed inset-0 z-50 flex items-end justify-center pb-32 px-3 pointer-events-none">
       <div
         className="pointer-events-auto w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden relative"
-        style={{ background: "#0e1a24", border: "1px solid rgba(245,158,11,0.25)" }}
+        style={{ background: "#FFFBF2", border: "1px solid rgba(245,158,11,0.25)" }}
         onClick={e => e.stopPropagation()}
       >
         <button
@@ -132,7 +132,7 @@ function WordPopup({
               <span className="text-sm font-bold px-2 py-0.5 rounded-lg"
                 style={{
                   background: keyword.cognate ? "rgba(34,197,94,0.25)" : "rgba(245,158,11,0.25)",
-                  color: keyword.cognate ? "#86efac" : "#fbbf24",
+                  color: keyword.cognate ? "#DCFCE7" : "#FDE68A",
                   border: `1px solid ${keyword.cognate ? "rgba(34,197,94,0.4)" : "rgba(245,158,11,0.4)"}`,
                 }}>
                 {keyword.bridge}
@@ -160,17 +160,17 @@ function WordPopup({
               {local && (
                 <div className="grid grid-cols-3 gap-2 text-center">
                   {local.root && (
-                    <div className="rounded-xl py-2 px-1" style={{ background: "rgba(255,255,255,0.04)" }}>
+                    <div className="rounded-xl py-2 px-1" style={{ background: "rgba(110,90,40,0.04)" }}>
                       <div className="text-[10px] text-stone-600 mb-0.5">kök</div>
                       <div className="text-sm font-bold text-stone-300" dir="rtl"
                         style={{ fontFamily: "serif" }}>{local.root}</div>
                     </div>
                   )}
-                  <div className="rounded-xl py-2 px-1" style={{ background: "rgba(255,255,255,0.04)" }}>
+                  <div className="rounded-xl py-2 px-1" style={{ background: "rgba(110,90,40,0.04)" }}>
                     <div className="text-[10px] text-stone-600 mb-0.5">tür</div>
                     <div className="text-xs text-stone-400">{local.part_of_speech}</div>
                   </div>
-                  <div className="rounded-xl py-2 px-1" style={{ background: "rgba(255,255,255,0.04)" }}>
+                  <div className="rounded-xl py-2 px-1" style={{ background: "rgba(110,90,40,0.04)" }}>
                     <div className="text-[10px] text-stone-600 mb-0.5">Kur&apos;an&apos;da</div>
                     <div className="text-sm font-bold text-amber-600">{local.frequency}×</div>
                   </div>
@@ -180,7 +180,7 @@ function WordPopup({
               {/* Örnek ayet */}
               {local?.example_arabic && (
                 <div className="rounded-xl px-3 py-2.5"
-                  style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
+                  style={{ background: "rgba(110,90,40,0.03)", border: "1px solid rgba(110,90,40,0.06)" }}>
                   <p dir="rtl" className="text-sm text-stone-300 text-right mb-1"
                     style={{ fontFamily: "serif" }}>{local.example_arabic}</p>
                   <p className="text-xs text-stone-500">{local.example_turkish}</p>
@@ -218,13 +218,13 @@ function SurahSidebar({
     : SURAH_LIST;
 
   return (
-    <aside className="flex flex-col h-full bg-[#111C24] border-r border-[#2A4050]">
-      <div className="p-3 border-b border-[#2A4050] flex items-center gap-2">
+    <aside className="flex flex-col h-full bg-[#FBF5E8] border-r border-[#E3D3AE]">
+      <div className="p-3 border-b border-[#E3D3AE] flex items-center gap-2">
         <input
           value={q}
           onChange={e => setQ(e.target.value)}
           placeholder="Sure ara…"
-          className="flex-1 bg-[#1F2F38] text-white text-sm rounded-xl px-3 py-2 border border-[#2A4050] outline-none focus:border-amber-500"
+          className="flex-1 bg-[#FFFBF2] text-white text-sm rounded-xl px-3 py-2 border border-[#E3D3AE] outline-none focus:border-amber-500"
         />
         {onClose && (
           <button onClick={onClose} className="text-stone-400 hover:text-white p-1 text-lg"><Icon name="carpi" /></button>
@@ -235,13 +235,13 @@ function SurahSidebar({
           <button
             key={s.n}
             onClick={() => { onSelect(s.n); onClose?.(); }}
-            className={`w-full flex items-center gap-2 px-3 py-2.5 text-left border-b border-[#1a2930] transition-colors
-              ${selected === s.n ? "bg-amber-500/20 border-l-2 border-l-amber-500" : "hover:bg-[#1F2F38]"}`}
+            className={`w-full flex items-center gap-2 px-3 py-2.5 text-left border-b border-[#EADDBF] transition-colors
+              ${selected === s.n ? "bg-amber-500/20 border-l-2 border-l-amber-500" : "hover:bg-[#FFFBF2]"}`}
           >
             <span className="text-xs font-mono w-7 text-stone-500 shrink-0">{s.n}</span>
             <span
               className="font-bold text-base leading-none shrink-0"
-              style={{ color: selected === s.n ? "#f59e0b" : "#e2d5a0", fontFamily: "serif", direction: "rtl" }}
+              style={{ color: selected === s.n ? "#B8913F" : "#4A3F2E", fontFamily: "serif", direction: "rtl" }}
             >{s.ar}</span>
             <div className="flex-1 min-w-0">
               <div className="text-xs font-semibold text-white truncate">{s.tr}</div>
@@ -271,15 +271,15 @@ const VerseRow = memo(function VerseRow({
       className={`rounded-2xl p-4 mb-3 cursor-pointer border transition-all
         ${isActive
           ? "bg-amber-500/10 border-amber-500/40 shadow-lg shadow-amber-500/10"
-          : "bg-[#1F2F38]/60 border-[#2A4050] hover:border-amber-500/30"}`}
+          : "bg-[#FFFBF2]/60 border-[#E3D3AE] hover:border-amber-500/30"}`}
     >
       <div className="flex items-start gap-3">
         <div
           className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border mt-1"
           style={{
-            background: isActive ? "rgba(245,158,11,0.2)" : "rgba(255,255,255,0.05)",
-            borderColor: isActive ? "#f59e0b" : "#2A4050",
-            color: isActive ? "#fbbf24" : "#8FA8B4",
+            background: isActive ? "rgba(245,158,11,0.2)" : "rgba(110,90,40,0.05)",
+            borderColor: isActive ? "#B8913F" : "#E3D3AE",
+            color: isActive ? "#7A5C12" : "#6E6250",
           }}
         >{verse.n}</div>
 
@@ -295,7 +295,7 @@ const VerseRow = memo(function VerseRow({
                 alignItems: "center",
                 padding: "4px 6px 2px",
                 borderRadius: "8px",
-                color: "#f5e6c0",
+                color: "#2B2418",
                 background: "transparent",
                 cursor: "pointer",
                 userSelect: "none",
@@ -369,7 +369,7 @@ export default function HatimModule() {
   const clearActiveWord = useCallback(() => {
     const e = activeElemRef.current;
     if (!e) return;
-    e.style.color = "#f5e6c0"; e.style.background = "transparent"; e.style.boxShadow = "none";
+    e.style.color = "#2B2418"; e.style.background = "transparent"; e.style.boxShadow = "none";
     const a = e.querySelector<HTMLElement>('[data-arrow="1"]');
     if (a) a.style.color = "transparent";
     activeElemRef.current = null;
@@ -425,14 +425,14 @@ export default function HatimModule() {
     if (activeElemRef.current !== nextElem) {
       const prev = activeElemRef.current;
       if (prev) {
-        prev.style.color = "#f5e6c0"; prev.style.background = "transparent"; prev.style.boxShadow = "none";
+        prev.style.color = "#2B2418"; prev.style.background = "transparent"; prev.style.boxShadow = "none";
         const pa = prev.querySelector<HTMLElement>('[data-arrow="1"]');
         if (pa) pa.style.color = "transparent";
       }
       if (nextElem) {
-        nextElem.style.color = "#fff"; nextElem.style.background = "rgba(239,68,68,0.25)"; nextElem.style.boxShadow = "0 0 20px rgba(239,68,68,0.5)";
+        nextElem.style.color = "#0A4536"; nextElem.style.background = "rgba(14,94,74,0.12)"; nextElem.style.boxShadow = "0 0 0 1.5px rgba(14,94,74,0.45)";
         const na = nextElem.querySelector<HTMLElement>('[data-arrow="1"]');
-        if (na) na.style.color = "#ef4444";
+        if (na) na.style.color = "#0E5E4A";
         nextElem.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
       }
       activeElemRef.current = nextElem;
@@ -548,7 +548,7 @@ export default function HatimModule() {
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div
-      className="flex h-screen bg-[#0F1923] text-white overflow-hidden"
+      className="flex h-screen bg-[#F6EFE0] text-white overflow-hidden"
       style={{ fontFamily: "system-ui, sans-serif" }}
       onClick={() => popup && setPopup(null)}
     >
@@ -568,8 +568,8 @@ export default function HatimModule() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
 
         {/* Header */}
-        <header className="shrink-0 flex items-center gap-3 px-4 py-3 border-b border-[#2A4050] bg-[#111C24]">
-          <button onClick={() => setSidebarOpen(true)} className="md:hidden p-2 rounded-xl hover:bg-[#1F2F38] text-stone-400">☰</button>
+        <header className="shrink-0 flex items-center gap-3 px-4 py-3 border-b border-[#E3D3AE] bg-[#FBF5E8]">
+          <button onClick={() => setSidebarOpen(true)} className="md:hidden p-2 rounded-xl hover:bg-[#FFFBF2] text-stone-400">☰</button>
           <Link href="/dashboard" className="text-stone-500 hover:text-amber-400 text-sm transition-colors">← Derse Dön</Link>
           <div className="flex-1 text-center">
             <div className="text-xl font-bold text-amber-400" style={{ fontFamily: "serif" }}>{surahMeta.ar}</div>
@@ -579,23 +579,23 @@ export default function HatimModule() {
             onClick={() => setShowTr(p => !p)}
             title="Türkçe meali göster/gizle"
             className={`text-xs px-2 py-1 rounded-lg border transition-colors
-              ${showTr ? "border-amber-500/50 text-amber-400 bg-amber-500/10" : "border-[#2A4050] text-stone-500"}`}
+              ${showTr ? "border-amber-500/50 text-amber-400 bg-amber-500/10" : "border-[#E3D3AE] text-stone-500"}`}
           >TR</button>
         </header>
 
         {/* Hint bar */}
-        <div className="shrink-0 px-4 py-1.5 bg-[#0d161e] border-b border-[#1a2930] text-[11px] text-stone-600 text-center">
+        <div className="shrink-0 px-4 py-1.5 bg-[#F1E7CF] border-b border-[#EADDBF] text-[11px] text-stone-600 text-center">
           Kelimeye dokun → anlamını gör &nbsp;·&nbsp; Ayete dokun → sesini çal
         </div>
 
         {/* Reciter + loop row */}
-        <div className="shrink-0 flex gap-2 px-4 py-2 border-b border-[#2A4050] overflow-x-auto no-scrollbar bg-[#111C24]/50">
+        <div className="shrink-0 flex gap-2 px-4 py-2 border-b border-[#E3D3AE] overflow-x-auto no-scrollbar bg-[#FBF5E8]/50">
           {HATIM_RECITERS.map(r => (
             <button
               key={r.qdcId}
               onClick={() => setReciter(r)}
               className={`shrink-0 flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-colors
-                ${reciter.qdcId === r.qdcId ? "bg-amber-500/20 border-amber-500/50 text-amber-300" : "border-[#2A4050] text-stone-400 hover:border-amber-500/30"}`}
+                ${reciter.qdcId === r.qdcId ? "bg-amber-500/20 border-amber-500/50 text-amber-300" : "border-[#E3D3AE] text-stone-400 hover:border-amber-500/30"}`}
             >
               <span>{r.flag}</span><span>{r.name}</span>
             </button>
@@ -605,7 +605,7 @@ export default function HatimModule() {
           <button
             onClick={cycleLoop}
             className={`shrink-0 text-xs px-3 py-1.5 rounded-full border transition-colors
-              ${loopMode > 0 ? "bg-amber-500/20 border-amber-500/50 text-amber-300" : "border-[#2A4050] text-stone-500"}`}
+              ${loopMode > 0 ? "bg-amber-500/20 border-amber-500/50 text-amber-300" : "border-[#E3D3AE] text-stone-500"}`}
             title="Tekrar modu: kapalı → 1× → 3× → ∞"
           ><Icon name="tekrarOk" /> {loopLabel}</button>
 
@@ -629,7 +629,7 @@ export default function HatimModule() {
           {!loading && !error && verses.length > 0 && (
             <>
               {surahNum !== 9 && (
-                <div dir="rtl" className="text-center text-2xl mb-6 py-4 border-b border-[#2A4050] text-amber-200/70" style={{ fontFamily: "serif" }}>
+                <div dir="rtl" className="text-center text-2xl mb-6 py-4 border-b border-[#E3D3AE] text-amber-200/70" style={{ fontFamily: "serif" }}>
                   {surahNum === 1 ? "" : BASMALA}
                 </div>
               )}
@@ -649,11 +649,11 @@ export default function HatimModule() {
         </main>
 
         {/* Footer controls */}
-        <footer className="shrink-0 border-t border-[#2A4050] bg-[#111C24] px-4 py-3">
+        <footer className="shrink-0 border-t border-[#E3D3AE] bg-[#FBF5E8] px-4 py-3">
           {/* Progress bar */}
           <div className="flex items-center gap-2 mb-3">
             <span className="text-xs text-stone-500 w-16">{currentVerse}. ayet</span>
-            <div className="flex-1 h-1.5 rounded-full bg-[#2A4050] overflow-hidden">
+            <div className="flex-1 h-1.5 rounded-full bg-[#E3D3AE] overflow-hidden">
               <div
                 className="h-full rounded-full bg-amber-500 transition-all duration-300"
                 style={{ width: `${verses.length ? (currentVerse / verses.length) * 100 : 0}%` }}
@@ -671,7 +671,7 @@ export default function HatimModule() {
                   key={s}
                   onClick={() => setSpeed(s)}
                   className={`text-xs px-1.5 py-1 rounded-lg border transition-colors
-                    ${speed === s ? "bg-amber-500/20 border-amber-500/50 text-amber-300" : "border-[#2A4050] text-stone-500 hover:text-stone-300"}`}
+                    ${speed === s ? "bg-amber-500/20 border-amber-500/50 text-amber-300" : "border-[#E3D3AE] text-stone-500 hover:text-stone-300"}`}
                 >{s}×</button>
               ))}
             </div>
@@ -679,19 +679,19 @@ export default function HatimModule() {
             {/* Playback */}
             <div className="flex items-center gap-3">
               <button onClick={handlePrevVerse} disabled={currentVerse <= 1}
-                className="w-10 h-10 rounded-full flex items-center justify-center border border-[#2A4050] text-stone-400 hover:text-white hover:border-amber-500/40 disabled:opacity-30 transition-colors">⏮</button>
+                className="w-10 h-10 rounded-full flex items-center justify-center border border-[#E3D3AE] text-stone-400 hover:text-white hover:border-amber-500/40 disabled:opacity-30 transition-colors">⏮</button>
               <button onClick={handlePlayPause} disabled={loading || verses.length === 0}
                 className="w-14 h-14 rounded-full flex items-center justify-center border-2 border-amber-500 text-amber-400 hover:bg-amber-500/20 disabled:opacity-30 transition-colors"
                 style={{ fontSize: "1.4rem" }}>{isPlaying ? "⏸" : "▶"}</button>
               <button onClick={handleNextVerse} disabled={currentVerse >= verses.length}
-                className="w-10 h-10 rounded-full flex items-center justify-center border border-[#2A4050] text-stone-400 hover:text-white hover:border-amber-500/40 disabled:opacity-30 transition-colors">⏭</button>
+                className="w-10 h-10 rounded-full flex items-center justify-center border border-[#E3D3AE] text-stone-400 hover:text-white hover:border-amber-500/40 disabled:opacity-30 transition-colors">⏭</button>
             </div>
 
             {/* Auto-next */}
             <button
               onClick={() => setAutoNext(p => !p)}
               className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-colors
-                ${autoNext ? "bg-amber-500/20 border-amber-500/50 text-amber-300" : "border-[#2A4050] text-stone-500"}`}
+                ${autoNext ? "bg-amber-500/20 border-amber-500/50 text-amber-300" : "border-[#E3D3AE] text-stone-500"}`}
             >
               <Icon name={autoNext ? "tekrarOk" : "ileri"} />
               <span className="hidden sm:inline">{autoNext ? "Otomatik" : "Manuel"}</span>

@@ -63,10 +63,10 @@ function Bar({ pct, color = "bg-emerald-500" }: { pct: number; color?: string })
 function CoachBubble({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex gap-3 items-start">
-      <div className="w-12 h-12 shrink-0 rounded-2xl flex items-center justify-center text-2xl text-amber-200"
-        style={{ background: "linear-gradient(135deg,#065f46,#0f766e)", border: "2px solid rgba(52,211,153,.4)" }} aria-hidden><Icon name="mihrap" size="1.3em" /></div>
+      <div className="w-12 h-12 shrink-0 rounded-t-[1.5rem] rounded-b-lg flex items-center justify-center text-2xl"
+        style={{ background: "var(--duo-green)", color: "var(--gold)" }} aria-hidden><Icon name="mihrap" size="1.3em" /></div>
       <div className="rounded-2xl rounded-tl-sm px-4 py-3 text-stone-200 text-sm sm:text-base leading-relaxed flex-1"
-        style={{ background: "rgba(16,185,129,.08)", border: "1px solid rgba(16,185,129,.25)" }}>{children}</div>
+        style={{ background: "#FBF5E8", border: "1px solid var(--duo-card-border)" }}>{children}</div>
     </div>
   );
 }
@@ -176,7 +176,7 @@ function LessonIntro({ step, words, grammar, sentences, onStart }: {
             const img = getCardImage(w.arabic);
             return (
               <div key={w.id} className="rounded-2xl overflow-hidden bg-black/20 border border-stone-700/40 flex">
-                {img && <img src={imgSrc(img)} alt="" className="w-28 h-auto object-contain shrink-0" style={{ background: "#0b1511" }} loading="lazy" />}
+                {img && <img src={imgSrc(img)} alt="" className="w-28 h-auto object-contain shrink-0" style={{ background: "#FBF5E8" }} loading="lazy" />}
                 <div className="p-3 flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <span className="arabic-text text-3xl text-white">{w.arabic}</span>
@@ -524,7 +524,7 @@ export default function TutorPanel(props: Props) {
               <span className="text-stone-400 text-sm mr-1">Bugün ne kadar vaktin var?</span>
               {([10, 25, 60] as Minutes[]).map(m => (
                 <button key={m} onClick={() => setTutor(t => ({ ...t, minutes: m }))}
-                  className={`px-3.5 py-1.5 rounded-full text-sm font-semibold border transition ${tutor.minutes === m ? "bg-emerald-500 border-emerald-400 text-white" : "border-stone-700 text-stone-300 hover:border-emerald-500/50"}`}>
+                  className={`px-3.5 py-1.5 rounded-full text-sm font-semibold border transition ${tutor.minutes === m ? "bg-emerald-500 border-emerald-400 text-[#FFFBF2]" : "border-stone-700 text-stone-300 hover:border-emerald-500/50"}`}>
                   {m === 60 ? "1 saat" : `${m} dk`}
                 </button>
               ))}
