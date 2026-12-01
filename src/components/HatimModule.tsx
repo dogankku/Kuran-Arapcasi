@@ -11,8 +11,10 @@ import Icon from "@/components/Icon";
 import {
   fetchSurahVerses, fetchWordTimings,
   getHatimAudioUrl, HATIM_RECITERS,
+  realWordIndices,
   type HatimReciter, type Segment, type VerseText,
 } from "@/lib/hatimApi";
+import { useRecitation, RecitePanel, MicIcon } from "@/components/ReciteMode";
 
 const BASMALA = "بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ";
 
@@ -342,6 +344,8 @@ export default function HatimModule() {
   const [loopMode, setLoopMode]         = useState<0 | 1 | 3 | 99>(0);
   // Word popup
   const [popup, setPopup]               = useState<{ verseN: number; wordIdx: number; word: string } | null>(null);
+  // "Ben okuyayım" modu
+  const [reciteOpen, setReciteOpen]     = useState(false);
 
   const audioRef      = useRef<HTMLAudioElement | null>(null);
   const rafRef        = useRef<number>(0);
@@ -415,6 +419,12 @@ export default function HatimModule() {
         if (ms >= startMs) found = wIdx - 1;
         else break;
       }
+    }
+    // Zamanlamalar gerçek kelime sırasına göre; ekrandaki parça indeksine çevir
+    if (found >= 0) {
+      const v = versesRef.current.find(x => x.n === verseN);
+      const map = v ? realWordIndices(v.words) : null;
+      found = map && map[found] !== undefined ? map[found] : found;
     }
 
     const nextKey  = found >= 0 ? `${verseN}-${found}` : null;
@@ -532,7 +542,25 @@ export default function HatimModule() {
 
   const handlePrevVerse    = () => playVerse(Math.max(1, currentVerse - 1));
   const handleNextVerse    = () => playVerse(Math.min(verses.length, currentVerse + 1));
-  const handleSelectVerse  = useCallback((n: number) => { playVerseRef.current(n); }, []);
+  const reciteOpenRef = useRef(false);
+  reciteOpenRef.current = reciteOpen;
+  const rec = useRecitation({ surahNum, verses, onVerseChange: n => setCurrentVerse(n) });
+  const recBusyRef = useRef(false);
+  recBusyRef.current = rec.status === "listening" || rec.status === "loading" || rec.status === "stopping";
+
+  // Okuma modunda ayete dokunmak hafız sesini çalmaz, sadece başlangıç ayetini seçer
+  const handleSelectVerse  = useCallback((n: number) => {
+    if (reciteOpenRef.current) { if (!recBusyRef.current) setCurrentVerse(n); return; }
+    playVerseRef.current(n);
+  }, []);
+
+  const openRecite = () => {
+    audioRef.current?.pause();
+    cancelAnimationFrame(rafRef.current);
+    clearActiveWord();
+    setIsPlaying(false);
+    setReciteOpen(true);
+  };
 
   const handleWordTap = useCallback((verseN: number, wordIdx: number, word: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -585,7 +613,9 @@ export default function HatimModule() {
 
         {/* Hint bar */}
         <div className="shrink-0 px-4 py-1.5 bg-[#F1E7CF] border-b border-[#EADDBF] text-[11px] text-stone-600 text-center">
-          Kelimeye dokun → anlamını gör &nbsp;·&nbsp; Ayete dokun → sesini çal
+          {reciteOpen
+            ? <>Başlamak istediğin ayete dokun &nbsp;·&nbsp; Kelimeye dokun → anlamını gör</>
+            : <>Kelimeye dokun → anlamını gör &nbsp;·&nbsp; Ayete dokun → sesini çal</>}
         </div>
 
         {/* Reciter + loop row */}
@@ -650,6 +680,32 @@ export default function HatimModule() {
 
         {/* Footer controls */}
         <footer className="shrink-0 border-t border-[#E3D3AE] bg-[#FBF5E8] px-4 py-3">
+          {/* Mod seçici: hafızı dinle / ben okuyayım */}
+          <div role="tablist" aria-label="Okuma modu" className="grid grid-cols-2 gap-1 p-1 mb-3 rounded-xl bg-[#F1E7CF]">
+            <button role="tab" aria-selected={!reciteOpen}
+              onClick={() => { if (recBusyRef.current) return; rec.reset(); setReciteOpen(false); }}
+              disabled={reciteOpen && recBusyRef.current}
+              className={`min-h-10 rounded-lg text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50
+                ${!reciteOpen ? "bg-[#FFFBF2] text-emerald-500 shadow-sm" : "text-stone-500"}`}>
+              <span aria-hidden>▶</span> Hafızı dinle
+            </button>
+            <button role="tab" aria-selected={reciteOpen} onClick={openRecite}
+              disabled={loading || verses.length === 0}
+              className={`min-h-10 rounded-lg text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50
+                ${reciteOpen ? "bg-[#FFFBF2] text-emerald-500 shadow-sm" : "text-stone-500"}`}>
+              <MicIcon size={16} /> Ben okuyayım
+            </button>
+          </div>
+
+          {reciteOpen ? (
+            <RecitePanel
+              rec={rec}
+              currentVerse={currentVerse}
+              onClose={() => setReciteOpen(false)}
+              onJump={n => setCurrentVerse(n)}
+            />
+          ) : (
+          <>
           {/* Progress bar */}
           <div className="flex items-center gap-2 mb-3">
             <span className="text-xs text-stone-500 w-16">{currentVerse}. ayet</span>
@@ -701,6 +757,8 @@ export default function HatimModule() {
           <p className="text-center text-[10px] mt-2" style={{ color: hasTimings ? "#92400e" : "#374151" }}>
             {hasTimings ? `▲ ok takibi aktif — ${reciter.name}` : "▶ oynat — ok takibi otomatik başlar"}
           </p>
+          </>
+          )}
         </footer>
       </div>
 
