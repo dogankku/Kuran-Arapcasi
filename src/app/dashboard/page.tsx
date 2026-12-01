@@ -307,7 +307,7 @@ export default function DashboardPage() {
   const showAuthModal = isConfigured && authReady && !user && accountMode !== "recovery";
 
   return (
-    <main className="min-h-screen text-white" style={{background:"var(--duo-bg)"}}>
+    <main className="min-h-screen" style={{background:"var(--duo-bg)", color:"var(--duo-text)"}}>
       {showAuthModal && <AuthModal onSuccess={async (u) => { setUser(u); await loadProgressFromDb(u.id); }} />}
       {accountMode && (
         <AccountModal user={user} mode={accountMode}
@@ -318,140 +318,126 @@ export default function DashboardPage() {
 
       <div className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
 
-        {/* HEADER */}
-        <header className="glass-card rounded-[1.5rem] sm:rounded-[2rem] p-4 sm:p-6 mb-5 sm:mb-8">
-          <div className="flex flex-col md:flex-row md:items-center gap-4 sm:gap-6">
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2 sm:mb-4 flex-wrap">
-                <div className="inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-400/20 text-emerald-200 rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm">
-                  <Logo size={22} />
-                  <span className="hidden sm:inline">Ayet Hafızası · Kur&apos;an Öğrenme Sistemi</span>
-                  <span className="sm:hidden">Ayet Hafızası</span>
+        {/* HEADER — Mushaf teması */}
+        <header className="relative mb-5 sm:mb-8">
+          <div aria-hidden className="mushaf-pattern pointer-events-none absolute -inset-x-3 sm:-inset-x-4 -top-4 sm:-top-6 h-64" />
+
+          {/* Üst satır: logo + Kur'an Oku + hesap */}
+          <div className="relative flex items-center gap-2 flex-wrap mb-4">
+            <div className="flex items-center gap-2.5 mr-auto">
+              <Logo size={38} />
+              <div className="flex flex-col leading-none">
+                <span className="font-display font-bold text-[1.35rem] text-emerald-500">Ayet Hafızası</span>
+                <span className="text-[10px] tracking-[.12em] text-stone-400 mt-1">KUR&apos;AN ARAPÇASI</span>
+              </div>
+            </div>
+            {user && <span className="hidden md:inline-flex"><RankBadge learned={learned} compact /></span>}
+            {syncing && <span className="text-stone-500 text-xs animate-pulse">↑ kaydediliyor</span>}
+            {user && (
+              <button onClick={() => setAccountMode("account")} title="Hesabım" aria-label="Hesabım"
+                className="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 text-sm text-stone-300 bg-[#FFFBF2] border border-stone-700 hover:border-emerald-500 rounded-full px-3 transition">
+                <Icon name="kullanici" /><span className="hidden sm:inline max-w-[9rem] truncate">{user.username}</span>
+              </button>
+            )}
+            <Link href="/hatim"
+              className="inline-flex items-center gap-1.5 min-h-11 rounded-full px-4 text-sm font-semibold transition hover:brightness-110"
+              style={{background:"var(--duo-green)", color:"var(--paper)"}}>
+              <Icon name="kitap" /> <span>Kur&apos;an Oku</span>
+            </Link>
+          </div>
+
+          <div className="relative grid md:grid-cols-[1.4fr_1fr] gap-3 sm:gap-4">
+            {/* Ana kart: ayet + başlık + anlama oranı */}
+            <div className="glass-card p-5 sm:p-7 flex flex-col gap-3">
+              <div className="arabic-text text-center text-[1.65rem] sm:text-3xl text-emerald-500" style={{fontWeight:400}}>أَفَلَا يَتَدَبَّرُونَ الْقُرْآنَ</div>
+              <div className="text-center text-xs italic text-stone-500 -mt-2">“Hâlâ Kur&apos;an&apos;ı düşünmüyorlar mı?” · Nisâ 82</div>
+              <div className="h-px" style={{background:"linear-gradient(90deg,transparent,var(--gold),transparent)"}} />
+              <h1 className="text-[2.1rem] sm:text-5xl font-bold leading-[1.05]">Kur&apos;an&apos;ı Anlıyorum</h1>
+              <p className="text-stone-300 text-sm">En sık geçen kelimeleri öğrenerek Kur&apos;an&apos;ın %90&apos;ını anlayabilirsin.</p>
+              <div className="flex items-center gap-4 mt-1">
+                <svg role="img" aria-label={`Kur'an anlama oranı yüzde ${coverage}`} width="92" height="92" viewBox="0 0 92 92" className="shrink-0">
+                  <circle cx="46" cy="46" r="38" fill="none" stroke="#EDE2C8" strokeWidth="8" />
+                  <circle cx="46" cy="46" r="38" fill="none" stroke="var(--duo-green)" strokeWidth="8" strokeLinecap="round"
+                    strokeDasharray={`${Math.max(0.02, coverage / 100) * 238.8} 300`} transform="rotate(-90 46 46)"
+                    style={{transition:"stroke-dasharray .7s ease"}} />
+                  <text x="46" y="53" textAnchor="middle" fontFamily="Cormorant Garamond, serif" fontSize="26" fontWeight="700" fill="var(--duo-green)">%{coverage}</text>
+                </svg>
+                <div className="flex flex-col gap-1 min-w-0">
+                  <span className="text-xs text-stone-500">Kur&apos;an anlama oranı</span>
+                  <span className="font-semibold">{learned} kelime öğrenildi</span>
+                  <span className="text-xs text-amber-400">Sonraki hedef: {milestone.next} kelime → {milestone.label}</span>
                 </div>
-                <button onClick={() => setChangelogOpen(c => !c)}
-                  className="inline-flex items-center gap-1.5 bg-stone-800/80 border border-stone-600/40 text-stone-300 hover:text-white rounded-full px-3 py-1.5 text-xs sm:text-sm transition">
-                  <span className="text-amber-400 font-mono font-bold">v{APP_VERSION}</span>
-                  <span className="text-stone-500 hidden sm:inline">{BUILD_DATE} {BUILD_TIME}</span>
-                  <span className="text-stone-500 sm:hidden">{BUILD_TIME}</span>
-                  <span className="text-xs">{changelogOpen ? "▲" : "▼"}</span>
-                </button>
-                {/* Yenile butonu */}
-                <button onClick={() => window.location.reload()}
-                  title="Sayfayı yenile"
-                  className="inline-flex items-center gap-1 bg-stone-800/60 border border-stone-700/60 text-stone-400 hover:text-white hover:border-emerald-500/40 rounded-full px-2.5 py-1.5 text-xs transition">
-                  <Icon name="yenile" /> <span className="hidden sm:inline">Yenile</span>
-                </button>
-                {/* Kuran Hatim modülü linki */}
-                <Link href="/hatim"
-                  className="inline-flex items-center gap-1.5 bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 rounded-full px-3 py-1.5 text-xs font-semibold transition">
-                  <Icon name="kitap" /> <span>Kuran Oku</span>
-                </Link>
-                {/* Kullanıcı bilgisi */}
-                {user && (
-                  <div className="ml-auto flex items-center gap-2 flex-wrap">
-                    <RankBadge learned={learned} compact />
-                    {syncing && <span className="text-stone-500 text-xs animate-pulse">↑ kaydediliyor</span>}
-                    <button onClick={() => setAccountMode("account")} title="Hesabım"
-                      className="inline-flex items-center gap-1.5 text-xs text-stone-300 hover:text-white border border-stone-700 hover:border-emerald-500/50 rounded-full px-2.5 py-1 transition">
-                      <Icon name="kullanici" /><span className="max-w-[9rem] truncate">{user.username}</span>
-                    </button>
-                    <button onClick={handleLogout}
-                      className="text-xs text-stone-500 hover:text-red-400 transition border border-stone-700 rounded-full px-2.5 py-1">
-                      Çıkış
-                    </button>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:gap-4">
+              {/* Rütbe kartı */}
+              <div className="rounded-[1.1rem] p-4 flex items-center gap-3.5" style={{background:"var(--duo-green)", color:"var(--paper)"}}>
+                <div className="w-12 h-12 rounded-[0.9rem] flex items-center justify-center shrink-0 text-2xl" style={{background:"rgba(217,182,106,.18)", color:"var(--gold)"}}>
+                  <Icon name={rank.icon} size="1.1em" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-semibold">{rank.title}</span>
+                    <span className="arabic-text text-lg leading-none shrink-0" style={{color:"var(--gold)", fontWeight:400}}>{rank.arabic}</span>
+                  </div>
+                  {nextRank ? (
+                    <>
+                      <div className="h-1.5 rounded-full mt-1.5 mb-1 overflow-hidden" style={{background:"rgba(246,239,224,.18)"}}>
+                        <div className="h-full rounded-full transition-all duration-700" style={{width:`${Math.max(3, rankPct)}%`, background:"var(--gold)"}} />
+                      </div>
+                      <div className="text-xs" style={{color:"#CFE3D9"}}>{nextRank.title} rütbesine {nextRank.min - learned} kelime kaldı</div>
+                    </>
+                  ) : <div className="text-xs mt-1" style={{color:"var(--gold)"}}>En yüksek rütbe!</div>}
+                </div>
+              </div>
+
+              {/* Arama */}
+              <div className="relative">
+                <label className="flex items-center gap-2.5 min-h-[3.1rem] px-4 bg-[#FFFBF2] border border-stone-700 rounded-2xl focus-within:border-emerald-500">
+                  <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-stone-600 shrink-0"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={e => { setSearchQuery(e.target.value); setSearchOpen(true); }}
+                    onFocus={() => setSearchOpen(true)}
+                    placeholder="Kelime ara: Arapça, Türkçe, okunuş"
+                    aria-label="Kelime ara"
+                    className="flex-1 min-w-0 bg-transparent text-[15px] placeholder-stone-500 focus:outline-none"
+                  />
+                  {searchQuery && (
+                    <button onClick={() => { setSearchQuery(""); setSearchOpen(false); }} aria-label="Aramayı temizle"
+                      className="text-stone-400 hover:text-white"><Icon name="carpi" /></button>
+                  )}
+                </label>
+                {searchOpen && searchResults.length > 0 && (
+                  <div className="absolute top-full left-0 right-0 mt-2 bg-[#FFFBF2] border border-stone-700 rounded-2xl overflow-hidden z-50 shadow-2xl">
+                    {searchResults.map(w => (
+                      <button key={w.id} onClick={() => { openWord(w); setSearchQuery(""); setSearchOpen(false); }}
+                        className="w-full flex items-center gap-4 px-5 py-3 hover:bg-stone-900 transition text-left border-b border-stone-800 last:border-0">
+                        <span className="arabic-text text-2xl min-w-[48px] text-right">{w.arabic}</span>
+                        <span className="text-emerald-300 flex-1">{w.turkish_meaning}</span>
+                        <span className="text-stone-500 text-xs">{w.part_of_speech}</span>
+                        {w.root && <span className="text-amber-400 text-xs">{w.root}</span>}
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>
-              {changelogOpen && (
-                <div className="bg-stone-900/80 border border-stone-700 rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 text-xs sm:text-sm space-y-2">
-                  {CHANGELOG.map(c => (
-                    <div key={c.version} className="flex gap-3 items-start">
-                      <span className="text-amber-400 font-mono shrink-0">v{c.version}</span>
-                      <span className="text-stone-600 shrink-0">{c.date} {c.time}</span>
-                      <span className="text-stone-400">{c.note}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold">Kur&apos;an&apos;ı Anlıyorum</h1>
-              <p className="text-stone-300 mt-1 sm:mt-2 text-xs sm:text-sm">En sık geçen kelimeleri öğrenerek Kur&apos;an&apos;ın %90&apos;ını anlayabilirsin.</p>
-            </div>
-            <div className="md:w-72 space-y-3">
-              {/* Kur'an anlama oranı */}
-              <div>
-                <div className="flex justify-between text-xs sm:text-sm mb-1.5">
-                  <span className="text-stone-400">Kur&apos;an Anlama Oranı</span>
-                  <span className="text-emerald-300 font-bold">%{coverage}</span>
-                </div>
-                <div className="duo-progress-track mb-1">
-                  <div className="duo-progress-fill" style={{ width: `${coverage}%` }} />
-                </div>
-                <div className="flex justify-between text-xs text-stone-500">
-                  <span>{learned} kelime öğrenildi</span>
-                  <span className="hidden sm:inline">Sonraki: {milestone.next} → {milestone.label}</span>
-                  <span className="sm:hidden">{milestone.label}</span>
-                </div>
-              </div>
-              {/* Rütbe kartı */}
-              <div className="rounded-2xl p-3 border flex items-center gap-3"
-                   style={{background:`${rank.color}12`, borderColor:`${rank.color}35`}}>
-                <span className="text-2xl"><Icon name={rank.icon} size="1.35em" /></span>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-white text-sm">{rank.title}</span>
-                    <span className="arabic-text text-sm shrink-0" style={{color:rank.color}}>{rank.arabic}</span>
-                  </div>
-                  {nextRank && (
-                    <>
-                      <div className="h-1.5 rounded-full mt-1 mb-0.5 overflow-hidden" style={{background:"rgba(255,255,255,0.08)"}}>
-                        <div className="h-full rounded-full transition-all duration-700"
-                             style={{width:`${rankPct}%`, background:rank.color}} />
-                      </div>
-                      <div className="text-stone-500 text-xs"><Icon name={nextRank.icon} /> {nextRank.title} için {nextRank.min - learned} kelime kaldı</div>
-                    </>
-                  )}
-                  {!nextRank && <div className="text-xs mt-0.5" style={{color:rank.color}}>En yüksek rütbe!</div>}
-                </div>
+
+              {/* İstatistikler */}
+              <div className="grid grid-cols-2 gap-3">
+                <MiniMetric label="Toplam kelime" value={words.length} icon="kitap" highlight="blue" />
+                <MiniMetric label="Öğrenilen" value={learned} icon="onayDaire" highlight="green" />
+                <MiniMetric label="Günlük seri" value={streak.currentStreak} icon="kandil" suffix="gün" highlight="orange" />
+                <MiniMetric label="Bugün çalışıldı" value={streak.todayCount} icon="tesbih" suffix="kez" />
               </div>
             </div>
-          </div>
-            <div className="relative mt-4 sm:mt-5">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => { setSearchQuery(e.target.value); setSearchOpen(true); }}
-                onFocus={() => setSearchOpen(true)}
-                placeholder="Kelime ara... (Arapça, Türkçe veya transliterasyon)"
-                className="w-full bg-stone-900/60 border border-stone-700 rounded-2xl px-4 sm:px-5 py-3 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-emerald-500/50"
-              />
-              {searchQuery && (
-                <button onClick={() => { setSearchQuery(""); setSearchOpen(false); }}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white"><Icon name="carpi" /></button>
-              )}
-              {searchOpen && searchResults.length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-2 bg-stone-900 border border-stone-700 rounded-2xl overflow-hidden z-50 shadow-2xl">
-                  {searchResults.map(w => (
-                    <button key={w.id} onClick={() => { openWord(w); setSearchQuery(""); setSearchOpen(false); }}
-                      className="w-full flex items-center gap-4 px-5 py-3 hover:bg-stone-800 transition text-left border-b border-stone-800 last:border-0">
-                      <span className="arabic-text text-2xl min-w-[48px] text-right">{w.arabic}</span>
-                      <span className="text-emerald-300 flex-1">{w.turkish_meaning}</span>
-                      <span className="text-stone-500 text-xs">{w.part_of_speech}</span>
-                      {w.root && <span className="text-amber-400/60 text-xs">{w.root}</span>}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
-            <MiniMetric label="Toplam kelime" value={words.length} icon="kitap" highlight="blue" />
-            <MiniMetric label="Öğrenilen" value={learned} icon="onayDaire" highlight="green" />
-            <MiniMetric label="Günlük seri" value={streak.currentStreak} icon="kandil" suffix="gün" highlight="orange" />
-            <MiniMetric label="Bugün çalışıldı" value={streak.todayCount} icon="tesbih" suffix="kez" />
           </div>
         </header>
 
-        {/* NAVİGASYON */}
-        <nav className="duo-card p-2 mb-8 flex gap-1 overflow-x-auto no-scrollbar" style={{borderRadius:"1.4rem"}}>
+        {/* NAVİGASYON — telefonda altta sabit, geniş ekranda üstte yapışkan */}
+        <nav aria-label="Bölümler" className="app-nav no-scrollbar">
           {([
             ["hoca", "Hoca", "mihrap"],
             ["yol", "Yol", "pusula"],
@@ -466,7 +452,11 @@ export default function DashboardPage() {
             ["gorseller", "Görsel", "resim"],
             ["rutbe", "Rütbe", "hilal"],
           ] as [Panel, string, IconName][]).map(([p, label, icon]) => (
-            <Tab key={p} active={panel === p} onClick={() => setPanel(p)} label={label} icon={icon} />
+            <button key={p} onClick={() => setPanel(p)} aria-current={panel === p ? "page" : undefined}
+              className={`app-nav-btn${panel === p ? " active" : ""}`}>
+              <span className="pill"><Icon name={icon} /></span>
+              <span>{label}</span>
+            </button>
           ))}
         </nav>
 
@@ -832,7 +822,7 @@ export default function DashboardPage() {
                   <span className="text-stone-400 text-xs font-medium shrink-0"><Icon name="ses" /> Okuyucu:</span>
                   {RECITERS.map(r => (
                     <button key={r.id} onClick={() => changeReciter(r.id)}
-                      className={`text-xs px-3 py-1.5 rounded-full border transition ${reciter === r.id ? "bg-emerald-600 border-emerald-400 text-white" : "border-stone-600 text-stone-400 hover:border-emerald-500/50 hover:text-white"}`}>
+                      className={`text-xs px-3 py-1.5 rounded-full border transition ${reciter === r.id ? "bg-emerald-600 border-emerald-400 text-[#FFFBF2]" : "border-stone-600 text-stone-400 hover:border-emerald-500/50 hover:text-white"}`}>
                       {r.flag} {r.name}
                     </button>
                   ))}
@@ -870,7 +860,7 @@ export default function DashboardPage() {
                                 {/* Ayet numarası + ses butonu */}
                                 <button
                                   onClick={() => isPlaying ? stopCurrentAudio() : playVerse(verseKey, getVerseAudioUrl(surahIdx, verse.number, reciter))}
-                                  className={`w-8 h-8 rounded-full text-xs font-bold shrink-0 flex items-center justify-center transition border ${isPlaying ? "bg-blue-500 border-blue-400 text-white animate-pulse" : "bg-emerald-800/60 border-emerald-600/40 text-emerald-300 hover:bg-emerald-600"}`}>
+                                  className={`w-8 h-8 rounded-full text-xs font-bold shrink-0 flex items-center justify-center transition border ${isPlaying ? "bg-blue-500 border-blue-400 text-[#FFFBF2] animate-pulse" : "bg-emerald-800/60 border-emerald-600/40 text-emerald-300 hover:bg-emerald-700"}`}>
                                   {isPlaying ? "⏸" : verse.number}
                                 </button>
                                 {/* Ayet metni */}
@@ -1108,7 +1098,7 @@ export default function DashboardPage() {
               <div className="text-stone-500 text-xs mt-2">{learned} kelime öğrenildi</div>
               {nextRank && (
                 <div className="mt-3">
-                  <div className="h-2 rounded-full overflow-hidden mx-auto max-w-xs" style={{background:"rgba(255,255,255,0.1)"}}>
+                  <div className="h-2 rounded-full overflow-hidden mx-auto max-w-xs" style={{background:"rgba(110,90,40,0.1)"}}>
                     <div className="h-full rounded-full transition-all duration-700" style={{width:`${rankPct}%`, background:rank.color}} />
                   </div>
                   <div className="text-stone-500 text-xs mt-1">
@@ -1127,8 +1117,8 @@ export default function DashboardPage() {
                 return (
                   <div key={i} className="rounded-2xl p-4 border transition-all"
                        style={{
-                         background: isActive ? `${r.color}22` : isUnlocked ? `${r.color}0e` : "rgba(255,255,255,0.03)",
-                         borderColor: isActive ? `${r.color}80` : isNext ? `${r.color}50` : "rgba(255,255,255,0.08)",
+                         background: isActive ? `${r.color}22` : isUnlocked ? `${r.color}0e` : "rgba(110,90,40,0.03)",
+                         borderColor: isActive ? `${r.color}80` : isNext ? `${r.color}50` : "rgba(110,90,40,0.08)",
                          opacity: isUnlocked ? 1 : 0.45,
                        }}>
                     <div className="flex items-center gap-3 mb-2">
@@ -1151,10 +1141,34 @@ export default function DashboardPage() {
           </section>
         )}
 
-        <footer className="text-center text-stone-500 text-xs py-8 mt-4 space-y-1">
+        <footer className="text-center text-stone-500 text-xs py-8 mt-4 space-y-2">
           <div>Ayet Hafızası · {words.length} kelime · {visualWords.length} görsel kart</div>
-          <div className="text-stone-600">v{APP_VERSION} · {BUILD_DATE} {BUILD_TIME}</div>
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            <button onClick={() => setChangelogOpen(c => !c)} aria-expanded={changelogOpen}
+              className="inline-flex items-center gap-1.5 min-h-9 border border-stone-700 rounded-full px-3 hover:text-white transition">
+              <span className="font-mono">v{APP_VERSION}</span><span>{BUILD_DATE} {BUILD_TIME}</span><span>{changelogOpen ? "▲" : "▼"}</span>
+            </button>
+            <button onClick={() => window.location.reload()} title="Sayfayı yenile"
+              className="inline-flex items-center gap-1 min-h-9 border border-stone-700 rounded-full px-3 hover:text-white transition">
+              <Icon name="yenile" /> Yenile
+            </button>
+            {user && (
+              <button onClick={handleLogout} className="inline-flex items-center min-h-9 border border-stone-700 rounded-full px-3 hover:text-red-400 transition">Çıkış</button>
+            )}
+          </div>
+          {changelogOpen && (
+            <div className="glass-card text-left p-3 sm:p-4 max-w-2xl mx-auto text-xs sm:text-sm space-y-2">
+              {CHANGELOG.map(c => (
+                <div key={c.version} className="flex gap-3 items-start">
+                  <span className="text-amber-400 font-mono shrink-0">v{c.version}</span>
+                  <span className="text-stone-500 shrink-0">{c.date} {c.time}</span>
+                  <span className="text-stone-300">{c.note}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </footer>
+        <div className="app-nav-spacer" aria-hidden />
       </div>
     </main>
   );
@@ -1187,11 +1201,11 @@ function WordCard({ word, onClick, large = false }: { word: Word; onClick: () =>
 
   return (
     <button onClick={onClick} className="rounded-[1.5rem] overflow-hidden text-left hover:scale-[1.02] transition-transform duration-200 w-full"
-      style={{background:"var(--duo-card)", border:"2px solid var(--duo-card-border)", borderBottom:"4px solid var(--duo-card-shadow)"}}>
+      style={{background:"var(--duo-card)", border:"1px solid var(--duo-card-border)", boxShadow:"0 6px 20px rgba(110,90,40,.07)"}}>
       {/* Görsel alan */}
       {image ? (
         <img src={imgSrc(image)} alt={word.turkish_meaning}
-          className={`w-full ${heightClass} object-contain`} style={{background:"#0b1511"}} loading="lazy" />
+          className={`w-full ${heightClass} object-contain`} style={{background:"#FBF5E8"}} loading="lazy" />
       ) : (
         <div className={heightClass} style={{overflow:"hidden"}}>
           <MemoryScene arabic={word.arabic} transliteration={word.transliteration} partOfSpeech={word.part_of_speech} memoryHint={word.memory_hint} compact />
@@ -1205,7 +1219,7 @@ function WordCard({ word, onClick, large = false }: { word: Word; onClick: () =>
             {word.root && <div className="text-amber-400/70 text-xs mt-0.5 font-mono">{word.root}</div>}
           </div>
           <span className="text-[10px] px-2 py-0.5 rounded-full shrink-0 mt-0.5"
-            style={{background:"rgba(255,255,255,0.06)", color:"var(--duo-muted)"}}>
+            style={{background:"#F1E7CF", color:"var(--duo-muted)"}}>
             {word.part_of_speech.split(" ")[0]}
           </span>
         </div>
@@ -1224,22 +1238,14 @@ function WordCard({ word, onClick, large = false }: { word: Word; onClick: () =>
     </button>
   );
 }
-function Tab({ active, onClick, label, icon }: { active: boolean; onClick: () => void; label: string; icon?: IconName }) {
-  return (
-    <button onClick={onClick} className={`duo-tab${active ? " active" : ""}`}>
-      {icon && <span className="tab-icon"><Icon name={icon} /></span>}
-      <span>{label}</span>
-    </button>
-  );
-}
 function MiniMetric({ label, value, icon, suffix, highlight }: { label: string; value: number; icon: IconName; suffix?: string; highlight?: "green"|"orange"|"blue"|"red" }) {
-  const colors: Record<string, string> = { green:"#58CC02", orange:"#FF9600", blue:"#1CB0F6", red:"#FF4B4B" };
-  const c = highlight ? colors[highlight] : "#FFFEF9";
+  const colors: Record<string, string> = { green:"#0E5E4A", orange:"#B4561E", blue:"#8C6A1F", red:"#B23A2E" };
+  const c = highlight ? colors[highlight] : "#2B2418";
   return (
-    <div className="duo-card p-4 text-center">
-      <div className={`text-2xl mb-1 ${highlight === "orange" ? "streak-glow" : ""}`}><Icon name={icon} size="1.5em" /></div>
-      <div className="text-2xl font-bold" style={{color: c}}>{value}{suffix ? ` ${suffix}` : ""}</div>
-      <div className="text-xs mt-1" style={{color:"var(--duo-muted)"}}>{label}</div>
+    <div className="duo-card p-4 flex flex-col gap-1">
+      <div className="text-xl" style={{color: c}}><Icon name={icon} size="1.15em" /></div>
+      <div className="font-display text-3xl font-bold leading-none mt-1" style={{color: c}}>{value}{suffix ? ` ${suffix}` : ""}</div>
+      <div className="text-xs" style={{color:"var(--duo-muted)"}}>{label}</div>
     </div>
   );
 }

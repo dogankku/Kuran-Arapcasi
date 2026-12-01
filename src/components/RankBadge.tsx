@@ -43,7 +43,7 @@ export default function RankBadge({ learned, compact }: Props) {
             <span>{learned} kelime</span>
             <span>Sonraki: <Icon name={next.icon} /> {next.title} ({next.min})</span>
           </div>
-          <div className="h-2 rounded-full overflow-hidden" style={{background:"rgba(255,255,255,0.08)"}}>
+          <div className="h-2 rounded-full overflow-hidden" style={{background:"rgba(110,90,40,0.08)"}}>
             <div className="h-full rounded-full transition-all duration-700"
                  style={{width:`${pct}%`, background:rank.color}} />
           </div>

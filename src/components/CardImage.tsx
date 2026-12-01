@@ -42,7 +42,7 @@ export function CardThumb({ slug, arabic, meaning }: { slug: string; arabic: str
     return (
       <div
         className="w-full rounded-xl flex items-center justify-center"
-        style={{ aspectRatio: "1/1", background: "#1F2F38" }}
+        style={{ aspectRatio: "1/1", background: "#FFFBF2" }}
       >
         <span dir="rtl" style={{ fontSize: 28, fontFamily: "serif", color: "#f5e6c0" }}>{arabic}</span>
       </div>
