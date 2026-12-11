@@ -1,7 +1,8 @@
-export const APP_VERSION = "2.1.3";
-export const BUILD_DATE = "2026-12-01";
-export const BUILD_TIME = "21:30";
+export const APP_VERSION = "2.1.4";
+export const BUILD_DATE = "2026-12-11";
+export const BUILD_TIME = "12:00";
 export const CHANGELOG = [
+  { version: "2.1.4", date: "2026-12-11", time: "12:00", note: "Giriş kaldırıldı: Supabase kullanılmadığı için artık e-posta/şifre istenmiyor, herkes doğrudan girer. İlerleme, hoca ve seri bu cihazın hafızasında tutulur; aynı tarayıcıdan açınca kaldığın yerden devam eder." },
   { version: "2.1.3", date: "2026-12-01", time: "21:30", note: "iPhone düzeltmesi: Üst satır (logo ve Kur'an Oku düğmesi) saat ve çentik alanının altında kalıyordu; sayfanın üstüne güvenli alan boşluğu eklendi. Kur'an Oku ekranında da aynı düzeltme yapıldı." },
   { version: "2.1.2", date: "2026-12-01", time: "18:30", note: "Giriş düzeltmesi: iPhone'da şifre gösterilirken ilk harf otomatik büyütülüyor ve otomatik düzeltme yapılıyordu; e-posta ve şifre alanlarında kapatıldı. Girişte kullanıcı adı yazılırsa e-posta ile giriş yapılması gerektiği açıkça söyleniyor." },
   { version: "2.1.1", date: "2026-12-01", time: "18:00", note: "iPhone düzeltmesi: Kur'an Oku ekranının alt kontrolleri Safari'nin alt çubuğunun altında kalıp dokunulamıyordu; ekran artık görünen alana göre boyutlanıyor. Alt menüye Kur'an Oku eklendi, aşağı kaydırınca da ulaşılabiliyor." },
