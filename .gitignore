@@ -22,3 +22,6 @@ tsconfig.tsbuildinfo
 # Next.js static export artifacts
 __next.*.txt
 index.txt
+
+# Veri üretiminin indirdiği kaynaklar (npm run data yeniden indirir)
+scripts/.cache/
