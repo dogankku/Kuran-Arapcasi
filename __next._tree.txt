@@ -1,3 +1,3 @@
-:HL["/Kuran-Arapcasi/_next/static/chunks/0sbhavcppzo4~.css","style"]
+:HL["/Kuran-Arapcasi/_next/static/chunks/0vv6q2-_tddh3.css","style"]
 :HC["/",""]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}},"staleTime":300,"buildId":"fEn9BOttfgPmjppNpiqWw"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}},"staleTime":300,"buildId":"nCSk7bHykTiUQ5GO0tXLx"}

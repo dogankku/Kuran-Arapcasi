@@ -1,0 +1,4 @@
+Bu klasördeki simgeler game-icons.net koleksiyonundandır (Lorc, Delapouite ve katkıda bulunanlar).
+Lisans: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/
+Kaynak: https://game-icons.net, paket: @iconify-json/game-icons
+Değişiklik: simgelerin rengi altın (#E8C987) yapıldı; biçimleri değiştirilmedi.

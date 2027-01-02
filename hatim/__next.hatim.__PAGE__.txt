@@ -1,6 +1,6 @@
 1:"$Sreact.fragment"
-2:I[43086,["/Kuran-Arapcasi/_next/static/chunks/0s_eywktirh4p.js","/Kuran-Arapcasi/_next/static/chunks/0dbhjjzl8qfwv.js","/Kuran-Arapcasi/_next/static/chunks/01ns-o9h56bva.js","/Kuran-Arapcasi/_next/static/chunks/0pxm9.etng2ad.js"],"default"]
-3:I[97367,["/Kuran-Arapcasi/_next/static/chunks/0s_eywktirh4p.js","/Kuran-Arapcasi/_next/static/chunks/0dbhjjzl8qfwv.js"],"OutletBoundary"]
+2:I[43086,["/Kuran-Arapcasi/_next/static/chunks/0y93.h5ibw-4h.js","/Kuran-Arapcasi/_next/static/chunks/0dbhjjzl8qfwv.js","/Kuran-Arapcasi/_next/static/chunks/051v_wuzmwkec.js","/Kuran-Arapcasi/_next/static/chunks/08vzvehuxmrnn.js"],"default"]
+3:I[97367,["/Kuran-Arapcasi/_next/static/chunks/0y93.h5ibw-4h.js","/Kuran-Arapcasi/_next/static/chunks/0dbhjjzl8qfwv.js"],"OutletBoundary"]
 4:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{}],[["$","script","script-0",{"src":"/Kuran-Arapcasi/_next/static/chunks/01ns-o9h56bva.js","async":true}],["$","script","script-1",{"src":"/Kuran-Arapcasi/_next/static/chunks/0pxm9.etng2ad.js","async":true}]],["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"fEn9BOttfgPmjppNpiqWw"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{}],[["$","script","script-0",{"src":"/Kuran-Arapcasi/_next/static/chunks/051v_wuzmwkec.js","async":true}],["$","script","script-1",{"src":"/Kuran-Arapcasi/_next/static/chunks/08vzvehuxmrnn.js","async":true}]],["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"nCSk7bHykTiUQ5GO0tXLx"}
 5:null
