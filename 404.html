@@ -1,13 +1,4 @@
-<!DOCTYPE html><html><head><meta charset="utf-8">
-<title>Ayet Hafızası</title>
-<script>
-  var path = window.location.pathname;
-  // If path has no trailing slash, add it — GitHub Pages serves directory/index.html
-  if (!path.endsWith('/')) {
-    window.location.replace(path + '/' + window.location.search + window.location.hash);
-  } else {
-    // Unknown page — go home
-    window.location.replace('/Kuran-Arapcasi/');
-  }
+<!DOCTYPE html><meta charset="utf-8"><script>
+var p = location.pathname;
+location.replace(p.endsWith('/') ? '/Kuran-Arapcasi/' : p + '/' + location.search + location.hash);
 </script>
-</head><body></body></html>

@@ -1,9 +1,6 @@
 1:"$Sreact.fragment"
-2:I[47257,["/Kuran-Arapcasi/_next/static/chunks/01xlw8hd842-c.js","/Kuran-Arapcasi/_next/static/chunks/0d3shmwh5_nmn.js"],"ClientPageRoot"]
-3:I[30257,["/Kuran-Arapcasi/_next/static/chunks/01xlw8hd842-c.js","/Kuran-Arapcasi/_next/static/chunks/0d3shmwh5_nmn.js","/Kuran-Arapcasi/_next/static/chunks/109s.4jpkejyn.js","/Kuran-Arapcasi/_next/static/chunks/10s2w42jn3250.js"],"default"]
-6:I[97367,["/Kuran-Arapcasi/_next/static/chunks/01xlw8hd842-c.js","/Kuran-Arapcasi/_next/static/chunks/0d3shmwh5_nmn.js"],"OutletBoundary"]
-7:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],[["$","script","script-0",{"src":"/Kuran-Arapcasi/_next/static/chunks/109s.4jpkejyn.js","async":true}],["$","script","script-1",{"src":"/Kuran-Arapcasi/_next/static/chunks/10s2w42jn3250.js","async":true}]],["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"XuY3gYfN8-cv_6FNS-NjE"}
-4:{}
-5:"$0:rsc:props:children:0:props:serverProvidedParams:params"
-8:null
+2:I[51587,["/Kuran-Arapcasi/_next/static/chunks/0dbhjjzl8qfwv.js","/Kuran-Arapcasi/_next/static/chunks/022_vw608w0y4.js","/Kuran-Arapcasi/_next/static/chunks/06fvbs8qv7yie.js","/Kuran-Arapcasi/_next/static/chunks/0j12ascabt8k0.js","/Kuran-Arapcasi/_next/static/chunks/0romj.jd8sl.p.js","/Kuran-Arapcasi/_next/static/chunks/053dj9jw3axhq.js"],"default"]
+3:I[97367,["/Kuran-Arapcasi/_next/static/chunks/0dbhjjzl8qfwv.js"],"OutletBoundary"]
+4:"$Sreact.suspense"
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{}],[["$","script","script-0",{"src":"/Kuran-Arapcasi/_next/static/chunks/022_vw608w0y4.js","async":true}],["$","script","script-1",{"src":"/Kuran-Arapcasi/_next/static/chunks/06fvbs8qv7yie.js","async":true}],["$","script","script-2",{"src":"/Kuran-Arapcasi/_next/static/chunks/0j12ascabt8k0.js","async":true}],["$","script","script-3",{"src":"/Kuran-Arapcasi/_next/static/chunks/0romj.jd8sl.p.js","async":true}],["$","script","script-4",{"src":"/Kuran-Arapcasi/_next/static/chunks/053dj9jw3axhq.js","async":true}]],["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"5Por0-WtPT_xgw7vareGn"}
+5:null
