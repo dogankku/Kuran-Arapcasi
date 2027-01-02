@@ -1,15 +1,24 @@
 "use client";
-// Öğrencinin bütün kaydı (kelimeler, seri, hoca) ve ona yazan işlemler tek yerde.
+// Öğrencinin bütün kaydı (kelimeler, seri, hoca, alışkanlıklar) ve ona yazan işlemler tek yerde.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Answer } from "@/data/types";
 import { dayOf } from "@/lib/day";
-import { emptyProgress, emptyStreak, refreshStreak, touchStreak, updateProgress } from "@/lib/learning";
-import { completeStep, emptyTutor, finishSession, recordCorrect, recordMistake, type Drill, type Step, type TutorState } from "@/lib/tutor";
+import { emptyProgress, emptyStreak, isDue, refreshStreak, touchStreak, updateProgress } from "@/lib/learning";
+import { completeStep, emptyTutor, finishSession, recordCorrect, recordMistake, type Step, type TutorState } from "@/lib/tutor";
+import { confusionOf, type Drill } from "@/lib/drills";
+import { emptyHabits, logAnswer, logSession, profileOf, type Habits, type SessionLog, type Skill } from "@/lib/habits";
+import { clearUnfinished, readUnfinished } from "@/lib/resume";
 import { WATCHED_KEYS, loadSnapshot, saveSnapshot, type Snapshot } from "@/lib/storage";
 
-const EMPTY: Snapshot = { progress: {}, streak: emptyStreak(), tutor: emptyTutor(), name: "" };
+const EMPTY: Snapshot = { progress: {}, streak: emptyStreak(), tutor: emptyTutor(), name: "", habits: emptyHabits() };
 
+/** Cevabın ayrıntısı: ne kadar sürdü, yanlışsa hangi seçenek seçildi */
+export type AnswerInfo = { ms: number; picked: string };
 export type Learner = ReturnType<typeof useLearner>;
+
+const memoryOf = (s: Snapshot) => profileOf(s.habits).memory;
+/** Duyduğunu tanıyamamak kelimeyi unutmak değildir: aralık kısalır ama kelime baştan başlamaz. */
+export const wordAnswer = (drill: Drill, correct: boolean): Answer => (correct ? "known" : drill.skill === "dinleme" ? "hard" : "wrong");
 
 export function useLearner() {
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY);
@@ -20,6 +29,12 @@ export function useLearner() {
   // Kayıt okunmadan hiçbir şey yazılmaz; yoksa açılışta boş kayıt eskisinin üzerine gelebilir.
   useEffect(() => {
     const loaded = loadSnapshot();
+    // Dünden yarım kalan ders artık sürdürülmez; çalışılan süre alışkanlık kaydına geçer
+    const left = readUnfinished();
+    if (left?.stale) {
+      loaded.habits = logSession(loaded.habits, { ...left.lesson, finished: false });
+      clearUnfinished();
+    }
     setSnapshot(loaded);
     setToday(dayOf());
     setReady(true);
@@ -51,30 +66,51 @@ export function useLearner() {
     };
   }, []);
 
-  const answerWord = useCallback((id: number, answer: Answer) => setSnapshot(s => ({
+  /** Kart cevabı */
+  const answerWord = useCallback((id: number, answer: Answer, ms = 6000) => setSnapshot(s => ({
     ...s,
-    progress: { ...s.progress, [id]: updateProgress(s.progress[id] ?? emptyProgress(), answer) },
+    progress: { ...s.progress, [id]: updateProgress(s.progress[id] ?? emptyProgress(), answer, new Date(), memoryOf(s)) },
     streak: touchStreak(s.streak),
+    habits: logAnswer(s.habits, { skill: "anlam", correct: answer !== "wrong", ms, recall: isDue(s.progress[id]) }),
   })), []);
 
-  /** Alıştırma cevabı: eksik listesi, kelime takvimi ve seri birlikte güncellenir. */
-  const answerDrill = useCallback((drill: Drill, correct: boolean, step?: Step) => setSnapshot(s => ({
+  /** Alıştırma cevabı: eksik listesi, kelime takvimi, seri ve alışkanlık kaydı birlikte güncellenir. */
+  const answerDrill = useCallback((drill: Drill, correct: boolean, info: AnswerInfo, step?: Step) => setSnapshot(s => ({
     ...s,
     tutor: correct ? recordCorrect(s.tutor, drill.mistakeKey) : recordMistake(s.tutor, drill.mistakeKey, drill.mistakeLabel, step?.id),
     progress: drill.wordId
-      ? { ...s.progress, [drill.wordId]: updateProgress(s.progress[drill.wordId] ?? emptyProgress(), correct ? "known" : "wrong") }
+      ? { ...s.progress, [drill.wordId]: updateProgress(s.progress[drill.wordId] ?? emptyProgress(), wordAnswer(drill, correct), new Date(), memoryOf(s)) }
       : s.progress,
     streak: touchStreak(s.streak),
+    habits: logAnswer(s.habits, {
+      // "Bilmiyorum" demek acele sayılmaz
+      skill: drill.skill, correct, ms: info.picked ? info.ms : Math.max(3000, info.ms),
+      recall: !!drill.wordId && isDue(s.progress[drill.wordId]),
+      confusion: confusionOf(drill, correct, info.picked, s.habits),
+    }),
+  })), []);
+
+  /** Soru dışındaki çalışmalar: sesli okuma, ayeti anlama */
+  const answerSkill = useCallback((skill: Skill, correct: boolean, ms = 10_000) => setSnapshot(s => ({
+    ...s, streak: touchStreak(s.streak), habits: logAnswer(s.habits, { skill, correct, ms }),
   })), []);
 
   const setTutor = useCallback((change: (t: TutorState) => TutorState) => setSnapshot(s => ({ ...s, tutor: change(s.tutor) })), []);
+  const setHabits = useCallback((change: (h: Habits) => Habits) => setSnapshot(s => ({ ...s, habits: change(s.habits) })), []);
   const stepDone = useCallback((step: Step, score: number, isReview: boolean) => setTutor(t => completeStep(t, step.id, score, isReview)), [setTutor]);
-  const sessionDone = useCallback(() => setTutor(finishSession), [setTutor]);
+  /** Ders bitti ya da bırakıldı: süresi alışkanlık kaydına yazılır. `daily`: günün dersi tamamlandı. */
+  const sessionEnd = useCallback((log: SessionLog, daily: boolean) => setSnapshot(s => ({
+    ...s,
+    tutor: log.finished && daily ? finishSession(s.tutor) : s.tutor,
+    habits: logSession(s.habits, log),
+  })), []);
   const setName = useCallback((name: string) => setSnapshot(s => ({ ...s, name: name.slice(0, 40) })), []);
   const replace = useCallback((next: Snapshot) => setSnapshot(next), []);
 
+  const profile = useMemo(() => profileOf(snapshot.habits, new Date(), snapshot.tutor.minutes), [snapshot.habits, snapshot.tutor.minutes]);
+
   return useMemo(() => ({
-    ...snapshot, snapshot, ready, today, saveFailed,
-    answerWord, answerDrill, setTutor, stepDone, sessionDone, setName, replace,
-  }), [snapshot, ready, today, saveFailed, answerWord, answerDrill, setTutor, stepDone, sessionDone, setName, replace]);
+    ...snapshot, snapshot, profile, ready, today, saveFailed,
+    answerWord, answerDrill, answerSkill, setTutor, setHabits, stepDone, sessionEnd, setName, replace,
+  }), [snapshot, profile, ready, today, saveFailed, answerWord, answerDrill, answerSkill, setTutor, setHabits, stepDone, sessionEnd, setName, replace]);
 }

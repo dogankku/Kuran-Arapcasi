@@ -12,7 +12,13 @@ import { morphPatterns } from "@/data/morphology";
 import { READING } from "@/data/reading";
 import { PHRASE_PLACES } from "@/data/generated/phrases";
 import { QURAN_STEMS, WORD_COUNTS, WORD_LESSONS } from "@/data/generated/vocabStats";
-import { PATH, drillsForMistakes, lessonById, placementDrills, stepDrills } from "@/lib/tutor";
+import { PATH, emptyTutor, lessonById } from "@/lib/tutor";
+import { canWorkOn, contrastDrills, drillsForMistakes, newWordDrills, placementDrills, retryOf, reviewDrills, skillDrills, stepDrills, studiedMistakes } from "@/lib/drills";
+import { SKILLS, emptyHabits, profileOf } from "@/lib/habits";
+import { buildDailyPlan, planLabel } from "@/lib/plan";
+import { decisionsOf, insightOf, verdictOf } from "@/lib/coach";
+import { emptyProgress, updateProgress } from "@/lib/learning";
+import { PASSAGES } from "@/data/generated/passages";
 import { buildQuestion, sharesMeaning } from "@/lib/quiz";
 import { describeParts } from "@/lib/morph";
 import { SURAH_LIST } from "@/data/surahList";
@@ -108,6 +114,13 @@ for (const l of READING.lessons) {
 
 // ── Alıştırmalar ────────────────────────────────────────────────────────────
 function checkDrill(where, d) {
+  if (!SKILLS.includes(d.skill)) report(where, `beceri etiketi yok: ${d.id}`);
+  if (d.kind === "diz") {
+    if ([...d.options].sort().join(" ") !== d.answer.split(" ").sort().join(" ")) report(where, `dizme soruda kelimeler tutmuyor: ${d.answer}`);
+    if (!d.hint) report(where, `dizme soruda Türkçe ipucu yok: ${d.answer}`);
+    return;
+  }
+  if (d.blank !== undefined && d.text.trim().split(/\s+/)[d.blank] !== d.answer) report(where, `boşluk yanlış yerde: ${d.text} / ${d.answer}`);
   if (!d.options.includes(d.answer)) report(where, `doğru cevap seçeneklerde yok: ${d.prompt} ${d.text ?? ""}`);
   if (new Set(d.options).size !== d.options.length) report(where, `aynı seçenek iki kez: ${d.prompt} ${d.text ?? ""} → ${d.options.join(" / ")}`);
   if (d.options.length < 2) report(where, `tek seçenek: ${d.prompt} ${d.text ?? ""}`);
@@ -123,11 +136,62 @@ for (let round = 0; round < 5; round++) {
   const placement = placementDrills();
   for (const d of [...placement.reading, ...placement.words]) checkDrill("seviye testi", d);
 }
+// Yeniden sorma, karışık tekrar ve zayıf beceri çalışması
+const everything = emptyTutor();
+everything.placementDone = true;
+for (const step of PATH) everything.done[step.id] = { score: 1, at: new Date().toISOString() };
+const studied = Object.fromEntries(words.map(w => [w.id, updateProgress(emptyProgress(), w.id % 5 ? "known" : "wrong", new Date(Date.now() - 3 * 86_400_000))]));
+for (let round = 0; round < 3; round++) {
+  for (const d of newWordDrills(words.slice(round * 40, round * 40 + 40))) { checkDrill("yeni kelime", d); checkDrill("yeniden sorma", retryOf(d)); }
+  for (const repetitions of [0, 2, 5]) {
+    const at = Object.fromEntries(words.map(w => [w.id, { ...emptyProgress(), repetitions }]));
+    const list = reviewDrills(words, at, { hatirlama: 2 });
+    if (list.length !== words.length) report("tekrar", `${words.length} kelimeden ${list.length} soru çıktı`);
+    for (const d of list) checkDrill(`tekrar ${repetitions}`, d);
+  }
+  for (const skill of SKILLS) {
+    const list = skillDrills(skill, everything, studied);
+    if (list.length < 8) report(`beceri ${skill}`, `yalnız ${list.length} soru`);
+    if (!canWorkOn(skill, everything, studied) || canWorkOn(skill, emptyTutor(), {})) report(`beceri ${skill}`, "konu denetimi yanlış");
+    for (const d of list) checkDrill(`beceri ${skill}`, d);
+  }
+}
+// Ana ekranda "zorlandıkların" diye gösterilen her kaydın gerçekten sorusu olmalı
+for (const step of PATH) for (const d of stepDrills(step)) everything.mistakes[d.mistakeKey] = { key: d.mistakeKey, label: d.mistakeLabel, count: 1, last: new Date().toISOString() };
+for (const w of words.slice(0, 60)) everything.mistakes[`okunus:${w.id}`] = { key: `okunus:${w.id}`, label: w.arabic, count: 1, last: new Date().toISOString() };
+const open = studiedMistakes(everything);
+if (open.length < Object.keys(everything.mistakes).length) report("zorlandıkların", `${Object.keys(everything.mistakes).length - open.length} kayıt çalışılamıyor`);
+for (const m of open) if (!drillsForMistakes([m.key]).length) report("zorlandıkların", `sorusu yok: ${m.key}`);
+everything.mistakes = {};
+
+const pair = (kind, a, b) => ({ kind, a, b, count: 2, last: new Date().toISOString() });
+for (const [kind, a, b, least] of [["harf", "ح", "ه", 4], ["harf", "ا", "ع", 4], ["kelime", "5", "3", 4], ["kural", "İhfa", "İzhar", 2]]) {
+  const list = contrastDrills([pair(kind, a, b)]);
+  if (list.length < least) report(`karşılaştırma ${a}/${b}`, `yalnız ${list.length} soru`);
+  for (const d of list) checkDrill(`karşılaştırma ${a}/${b}`, d);
+}
+if (contrastDrills([pair("kelime", "99999", "1"), pair("harf", "x", "y"), pair("kural", "yok", "yine yok")]).length) report("karşılaştırma", "bozuk kayıt soru üretti");
+
+// Günlük plan her durumda kurulmalı ve hocanın sözü boş kalmamalı
+for (const [name, state, progress] of [["ilk gün", { ...emptyTutor(), placementDone: true }, {}], ["hepsi bitmiş", everything, studied]]) {
+  const habits = emptyHabits();
+  const profile = profileOf(habits);
+  const plan = buildDailyPlan({ state, progress, habits, profile });
+  if (!plan.length) report(`plan (${name})`, "boş");
+  for (const item of plan) if (!planLabel(item) || !(item.minutes > 0)) report(`plan (${name})`, `eksik bölüm: ${item.type}`);
+  const input = { name: "", state, progress, habits, profile };
+  if (!insightOf(input) || !verdictOf(input) || !decisionsOf(input).length) report(`hoca (${name})`, "söz yok");
+}
+for (const [s, a, ...ids_] of PASSAGES) {
+  if (!quran.has(`${s}:${a}`)) report("anlaşılır ayet", `${s}:${a} yok`);
+  for (const id of ids_) if (id && !ids.has(id)) report("anlaşılır ayet", `${s}:${a} tanımsız kelime ${id}`);
+}
+
 for (const l of READING.lessons) for (const rule of l.rules ?? []) {
   if (!drillsForMistakes([`rule:${rule}`]).length) report(`kural ${rule}`, "alıştırması yok");
 }
 for (const w of words) {
-  for (const mode of ["meaning", "reverse", "root", "kind"]) {
+  for (const mode of ["meaning", "reverse", "root", "kind", "read", "cloze"]) {
     const q = buildQuestion(w, mode);
     if (!q) continue;
     if (q.options.length !== 4 || new Set(q.options).size !== 4) report(`soru ${mode} ${w.arabic}`, q.options.join(" / "));

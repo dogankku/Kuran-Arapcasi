@@ -1,17 +1,188 @@
 "use client";
-// İlerleme: kapsam, kademeler, tekrar takvimi, rütbeler, yedek ve uygulama bilgisi.
+// İlerleme: hocanın değerlendirmesi, kelime ilerlemesi ve ayarlar.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { coverageOf, knownIds, levelProgress, percent, reviewForecast, studiedIds } from "@/lib/learning";
 import { backupFile, lastBackupAt, markBackup, readBackup } from "@/lib/storage";
+import { SKILL_INFO, type SkillState } from "@/lib/habits";
+import { studiedMistakes } from "@/lib/drills";
+import { decisionsOf, habitFacts, reportText, verdictOf } from "@/lib/coach";
+import { planBudget, type PlanItem } from "@/lib/plan";
+import { addDays, dayOf } from "@/lib/day";
 import { RANKS, getNextRank, getRank } from "@/data/ranks";
 import { APP_VERSION, BUILD_DATE, CHANGELOG } from "@/data/version";
 import type { Learner } from "@/components/app/useLearner";
+import type { Route } from "@/components/app/route";
+import { Tabs } from "@/components/app/Tabs";
 import { Forecast } from "@/components/app/WordsSection";
+import { GoalChoice, TimeChoice } from "@/components/app/StudySettings";
+import { ViewSettings } from "@/components/app/ViewSettings";
 import { isAppleTouch, isStandalone } from "@/components/app/InstallTip";
-import { Ar, Bar, Ring } from "@/components/ui";
+import { Coach } from "@/components/learn/Lessons";
+import { Session } from "@/components/learn/Session";
+import { Ar, Bar, Rich, Ring } from "@/components/ui";
 import Icon from "@/components/Icon";
 
-export function ProgressSection({ learner }: { learner: Learner }) {
+export function ProgressSection({ learner, route }: { learner: Learner; route: Route }) {
+  const tab = ["kelimeler", "ayarlar"].includes(route.tab) ? route.tab : "hoca";
+  return (
+    <>
+      <Tabs base="ilerleme" active={tab} label="İlerleme bölümleri" items={[{ id: "hoca", label: "Değerlendirme" }, { id: "kelimeler", label: "Kelimelerim" }, { id: "ayarlar", label: "Ayarlar" }]} />
+      <div className="max-w-3xl mx-auto">
+        {tab === "hoca" && <Report learner={learner} />}
+        {tab === "kelimeler" && <Words learner={learner} />}
+        {tab === "ayarlar" && <Settings learner={learner} />}
+      </div>
+    </>
+  );
+}
+
+// ─── Hocanın değerlendirmesi ────────────────────────────────────────────────
+
+const LEVEL: Record<SkillState["level"], { label: string; tag: string }> = {
+  yeni: { label: "henüz az cevap", tag: "tag" },
+  zayif: { label: "zorlanıyorsun", tag: "tag tag-brick" },
+  gelisiyor: { label: "gelişiyor", tag: "tag tag-gold" },
+  guclu: { label: "sağlam", tag: "tag tag-leaf" },
+};
+
+function Report({ learner }: { learner: Learner }) {
+  const { tutor, progress, habits, profile, name } = learner;
+  const [drill, setDrill] = useState<PlanItem[] | null>(null);
+  const input = { name, state: tutor, progress, habits, profile };
+  const mistakes = useMemo(() => studiedMistakes(tutor), [tutor]);
+  if (drill) return <Session items={drill} learner={learner} onExit={() => { setDrill(null); window.scrollTo({ top: 0 }); }} />;
+  const practise = (keys: string[]) => { setDrill([{ type: "mistakes", keys, minutes: 2 }]); window.scrollTo({ top: 0 }); };
+  const skills = profile.skills.filter(s => s.count > 0);
+  return (
+    <div className="grid gap-4">
+      <section className="card p-4 sm:p-6">
+        <Coach><Rich text={verdictOf(input)} /></Coach>
+        <ul className="grid gap-3.5 mt-5">
+          {(skills.length ? skills : profile.skills.slice(0, 3)).map(s => (
+            <li key={s.skill}>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="font-semibold">{SKILL_INFO[s.skill].title}</span>
+                <span className={LEVEL[s.level].tag}>
+                  {s.level === "yeni" ? LEVEL.yeni.label : `%${Math.round(s.accuracy * 100)} · ${LEVEL[s.level].label}`}
+                  {s.trend !== 0 && <span title={s.trend > 0 ? "Yükseliyor" : "Düşüyor"}>{s.trend > 0 ? "↑" : "↓"}</span>}
+                </span>
+              </div>
+              <Bar value={s.level === "yeni" ? 0 : s.accuracy * 100} tone={s.level === "guclu" ? undefined : "gold"} label={SKILL_INFO[s.skill].title} />
+              <div className="text-muted text-sm mt-1">{SKILL_INFO[s.skill].text}</div>
+            </li>
+          ))}
+        </ul>
+        {profile.ready && <ShareReport text={() => reportText(input)} />}
+      </section>
+
+      <section className="card p-4 sm:p-6">
+        <h2 className="text-2xl font-bold mb-1">Programını sana göre ayarladım</h2>
+        <ul>
+          {decisionsOf(input).map(d => (
+            <li key={d.title} className="py-2.5 border-b border-line/60 last:border-0"><span className="block font-semibold"><Rich text={d.title} /></span><span className="block text-muted leading-snug"><Rich text={d.text} /></span></li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="card p-4 sm:p-6">
+        <h2 className="text-2xl font-bold mb-3">Çalışma düzenin</h2>
+        <Rhythm learner={learner} />
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 mt-4">
+          {habitFacts(input).map(f => <div key={f.label}><dt className="text-muted text-sm">{f.label}</dt><dd className="m-0 font-semibold">{f.value}</dd></div>)}
+        </dl>
+        <Reminder learner={learner} />
+      </section>
+
+      {mistakes.length > 0 && (
+        <section className="card p-4 sm:p-6">
+          <h2 className="text-2xl font-bold">Zorlandıkların</h2>
+          <p className="text-muted mb-3">Doğru yaptıkça listeden düşer. Birine dokunursan yalnız onu çalışırız.</p>
+          <div className="flex flex-wrap gap-2">
+            {mistakes.slice(0, 12).map(m => (
+              <button key={m.key} type="button" className="chip !whitespace-normal text-start" onClick={() => practise([m.key])}>
+                <span><Rich text={m.label} /></span>{m.count > 1 && <span className="text-brick-dark">×{m.count}</span>}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="btn btn-outline w-full mt-4" onClick={() => practise(mistakes.slice(0, 6).map(m => m.key))}>{mistakes.length > 6 ? "İlk altısını çalış" : "Hepsini çalış"}</button>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function ShareReport({ text }: { text: () => string }) {
+  const [state, setState] = useState("");
+  const share = async () => {
+    try {
+      if (navigator.share) { await navigator.share({ title: "Kur'an Arapçası değerlendirmesi", text: text() }); return; }
+      await navigator.clipboard.writeText(text());
+      setState("Kopyalandı; istediğin yere yapıştırabilirsin.");
+    } catch (error) { if ((error as Error).name !== "AbortError") setState("Paylaşılamadı; ekran görüntüsü alabilirsin."); }
+  };
+  return (
+    <div className="mt-5">
+      <button type="button" onClick={share} className="btn btn-outline w-full">Değerlendirmeyi paylaş</button>
+      <p role="status" className="text-sm text-muted text-center mt-1.5">{state || "Bir hocan varsa ona göstermek için: nerede zorlandığın bir bakışta görünür."}</p>
+    </div>
+  );
+}
+
+/** Son 14 gün: çubuğun boyu o günkü cevap sayısıdır */
+function Rhythm({ learner }: { learner: Learner }) {
+  const today = learner.today || dayOf();
+  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13)).map(day => ({ day, count: learner.habits.days[day]?.[0] ?? 0 }));
+  const max = Math.max(20, ...days.map(d => d.count));
+  const label = (day: string) => new Date(`${day}T12:00`).toLocaleDateString("tr-TR", { weekday: "narrow" });
+  return (
+    <ol className="grid gap-1 items-end" style={{ gridTemplateColumns: "repeat(14, minmax(0, 1fr))" }} aria-label="Son 14 günde verilen cevap sayıları">
+      {days.map(d => (
+        <li key={d.day} className="text-center" title={`${d.day}: ${d.count} cevap`}>
+          <div className="h-16 flex items-end"><div className={`w-full rounded-t ${d.count ? "bg-leaf" : "bg-track"}`} style={{ height: d.count ? `${Math.max(12, (d.count / max) * 100)}%` : "4px" }} /></div>
+          <div className={`text-xs mt-1 ${d.day === today ? "text-leaf font-bold" : "text-muted"}`}>{label(d.day)}<span className="sr-only"> {d.count} cevap</span></div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Takvime her gün için hatırlatma ekler: site kapalıyken bildirim gönderemez, telefonun takvimi gönderir. */
+function Reminder({ learner }: { learner: Learner }) {
+  const [time, setTime] = useState(`${String(learner.profile.usualHour ?? 20).padStart(2, "0")}:00`);
+  const [saved, setSaved] = useState(false);
+  const minutes = planBudget(learner.tutor, learner.habits, learner.profile);
+  const save = async () => {
+    const [hour, minute] = time.split(":");
+    const day = addDays(dayOf(), 1).replaceAll("-", "");
+    const url = `${window.location.origin}${window.location.pathname}`;
+    const body = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Ayet Hafizasi//TR", "CALSCALE:GREGORIAN", "BEGIN:VEVENT", `UID:ayet-hafizasi-${Date.now()}@ders`,
+      `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`, `DTSTART:${day}T${hour}${minute}00`, `DURATION:PT${minutes}M`, "RRULE:FREQ=DAILY",
+      "SUMMARY:Kur'an Arapçası dersi", `DESCRIPTION:Bugünkü dersin hazır: ${url}`, `URL:${url}`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:PT0M", "DESCRIPTION:Kur'an Arapçası dersi", "END:VALARM", "END:VEVENT", "END:VCALENDAR", "",
+    ].join("\r\n");
+    const file = new File([body], "ders-hatirlatma.ics", { type: "text/calendar" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file); link.download = file.name; link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    setSaved(true);
+  };
+  return (
+    <div className="card-soft p-4 mt-4">
+      <h3 className="text-xl font-bold">Ders saatini hatırlat</h3>
+      <p className="text-muted leading-snug mt-0.5 mb-3">{learner.profile.usualHour !== null ? "Genelde bu saatlerde çalışıyorsun. " : ""}Saati seç; telefonunun takvimine her gün tekrarlanan bir hatırlatma ekleyeyim.</p>
+      <div className="flex gap-2">
+        <input type="time" value={time} onChange={event => setTime(event.target.value || "20:00")} aria-label="Ders saati" className="min-h-12 rounded-xl border border-line bg-paper px-3 text-base" />
+        <button type="button" onClick={save} className="btn btn-primary flex-1 !px-3 whitespace-nowrap">Takvime ekle</button>
+      </div>
+      {saved && <p role="status" className="text-sm text-leaf mt-2">“ders-hatirlatma.ics” indirildi. Dosyayı açıp takvimde “Ekle” demen yeterli.</p>}
+    </div>
+  );
+}
+
+// ─── Kelimelerim ────────────────────────────────────────────────────────────
+
+function Words({ learner }: { learner: Learner }) {
   const { progress, streak, today } = learner;
   const known = useMemo(() => knownIds(progress), [progress]);
   const studied = useMemo(() => studiedIds(progress), [progress]);
@@ -58,7 +229,7 @@ export function ProgressSection({ learner }: { learner: Learner }) {
 
       <section className="card p-4 sm:p-6">
         <div className="flex items-center gap-3.5">
-          <span className="w-12 h-12 shrink-0 rounded-2xl bg-leaf text-[#D9B66A] text-2xl flex items-center justify-center"><Icon name={rank.icon} /></span>
+          <span className="w-12 h-12 shrink-0 rounded-2xl bg-brand text-brand-ink text-2xl flex items-center justify-center"><Icon name={rank.icon} /></span>
           <div className="flex-1 min-w-0">
             <div className="flex items-baseline justify-between gap-2"><b className="text-lg">{rank.title}</b><Ar className="text-xl !leading-[1.4] text-bronze">{rank.arabic}</Ar></div>
             {next && <><Bar value={((known.length - rank.min) / (next.min - rank.min)) * 100} tone="gold" label="Sonraki rütbe" /><div className="text-muted text-sm mt-1">{next.title} için {next.min - known.length} kelime</div></>}
@@ -76,7 +247,31 @@ export function ProgressSection({ learner }: { learner: Learner }) {
           </ol>
         </details>
       </section>
+    </div>
+  );
+}
 
+// ─── Ayarlar ────────────────────────────────────────────────────────────────
+
+function Settings({ learner }: { learner: Learner }) {
+  return (
+    <div className="grid gap-4">
+      <section className="card p-4 sm:p-6">
+        <h2 className="text-2xl font-bold mb-3">Görünüm ve ses</h2>
+        <ViewSettings />
+      </section>
+      <section className="card p-4 sm:p-6">
+        <h2 className="text-2xl font-bold mb-3">Hocan seni tanısın</h2>
+        <label className="block mb-5">
+          <span className="font-semibold">Adın</span>
+          <input value={learner.name} onChange={event => learner.setName(event.target.value)} maxLength={40} placeholder="Hoca sana nasıl seslensin?" autoComplete="given-name"
+            className="mt-1.5 w-full min-h-12 rounded-xl border border-line bg-cream px-4 text-base outline-none focus:border-leaf" />
+        </label>
+        <h3 className="text-xl font-bold mb-2">Amacın</h3>
+        <GoalChoice learner={learner} />
+        <h3 className="text-xl font-bold mt-5 mb-2">Günlük süre</h3>
+        <TimeChoice learner={learner} />
+      </section>
       <Backup learner={learner} />
       <About />
     </div>
@@ -122,7 +317,7 @@ function Backup({ learner }: { learner: Learner }) {
     <section className="card p-4 sm:p-6">
       <h2 className="text-2xl font-bold">Kayıt ve yedek</h2>
       <p className="text-muted leading-relaxed mt-1 mb-4">
-        İlerlemen yalnız bu tarayıcıda durur. Telefonu değiştirmeden ya da tarayıcı verilerini silmeden önce yedek al. {last ? `Son yedek: ${new Date(last).toLocaleDateString("tr-TR")}.` : "Henüz yedek almadın."}
+        İlerlemen ve hocanın senin hakkındaki notları yalnız bu tarayıcıda durur. Telefonu değiştirmeden ya da tarayıcı verilerini silmeden önce yedek al. {last ? `Son yedek: ${new Date(last).toLocaleDateString("tr-TR")}.` : "Henüz yedek almadın."}
       </p>
       <div className="grid sm:grid-cols-2 gap-2">
         <button type="button" onClick={save} className="btn btn-primary"><Icon name="indir" /> Yedek al</button>
@@ -131,11 +326,6 @@ function Backup({ learner }: { learner: Learner }) {
       </div>
       {message && <p role="status" className={`text-sm mt-3 ${message.ok ? "text-leaf" : "text-brick-dark"}`}>{message.text}</p>}
       <InstallHelp />
-      <label className="block mt-5">
-        <span className="text-sm text-muted">Hoca sana nasıl seslensin?</span>
-        <input value={learner.name} onChange={event => learner.setName(event.target.value)} maxLength={40} placeholder="Adın" autoComplete="given-name"
-          className="mt-1 w-full min-h-11 rounded-xl border border-line bg-cream px-4 text-base outline-none focus:border-leaf" />
-      </label>
     </section>
   );
 }

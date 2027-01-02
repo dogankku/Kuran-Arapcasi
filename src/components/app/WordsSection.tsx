@@ -9,7 +9,8 @@ import {
 import { searchWords } from "@/lib/search";
 import { shuffle, type QuizMode } from "@/lib/quiz";
 import { recitationOf } from "@/lib/audio";
-import { newWordDrills, wordDrill, type Drill } from "@/lib/tutor";
+import { newWordDrills, wordDrill, type Drill } from "@/lib/drills";
+import { EXAMPLE_SPOTS } from "@/data/generated/exampleSpots";
 import type { Learner } from "@/components/app/useLearner";
 import { go, type Route } from "@/components/app/route";
 import { Tabs } from "@/components/app/Tabs";
@@ -118,12 +119,12 @@ export function WordRow({ word, progress, onOpen }: { word: Word; progress: Prog
   return (
     <li>
       <button type="button" onClick={() => onOpen(word.id)} className="w-full flex items-center gap-3 px-1 py-2 text-start border-b border-line/60">
-        <Ar word className="text-2xl min-w-[5.5rem]">{word.arabic}</Ar>
+        <Ar word className="text-2xl min-w-[4.6rem] sm:min-w-[5.5rem]">{word.arabic}</Ar>
         <span className="flex-1 min-w-0">
           <span className="block font-medium leading-snug"><Rich text={word.turkish_meaning} /></span>
           <span className="block text-muted text-xs">{word.transliteration} · {word.part_of_speech}{wordCount(word.id) > 0 && ` · ${wordCount(word.id).toLocaleString("tr-TR")} kez`}</span>
         </span>
-        <StatusTag progress={progress[word.id]} />
+        <StatusTag compact progress={progress[word.id]} />
       </button>
     </li>
   );
@@ -131,7 +132,7 @@ export function WordRow({ word, progress, onOpen }: { word: Word; progress: Prog
 
 // ─── Kart ve soru turları ───────────────────────────────────────────────────
 
-function Cards({ words, onAnswer, onExit }: { words: Word[]; onAnswer: (id: number, answer: Answer) => void; onExit: () => void }) {
+function Cards({ words, onAnswer, onExit }: { words: Word[]; onAnswer: (id: number, answer: Answer, ms: number) => void; onExit: () => void }) {
   const [result, setResult] = useState<{ known: number; hard: number; wrong: number } | null>(null);
   if (!result) return <CardDeck words={words} onAnswer={onAnswer} onFinish={r => { setResult(r); window.scrollTo({ top: 0 }); }} />;
   return (
@@ -226,6 +227,7 @@ const MODES: { id: QuizMode; label: string; hint: string }[] = [
   { id: "meaning", label: "Anlamı", hint: "Arapça kelimenin anlamını seç" },
   { id: "reverse", label: "Arapçası", hint: "Türkçesi verilen kelimeyi bul" },
   { id: "listen", label: "Dinleyerek", hint: "Hafızdan duyduğun kelimeyi anla" },
+  { id: "cloze", label: "Ayette boşluk", hint: "Ayetteki boşluğa gelen kelimeyi bul" },
   { id: "root", label: "Kökü", hint: "Kelimenin üç harfli kökünü bul" },
   { id: "kind", label: "Türü", hint: "İsim mi, fiil mi, edat mı?" },
 ];
@@ -237,7 +239,7 @@ function Quiz({ learner }: { learner: Learner }) {
   const [pool, setPool] = useState<"studied" | "1" | "2" | "3" | "4">(studied.length >= 8 ? "studied" : "1");
   const [running, setRunning] = useState(false);
   const source = pool === "studied" ? studied : orderedWords.filter(w => wordLevel(w.id) === Number(pool));
-  const make = () => shuffle(source.filter(w => (mode === "listen" ? !!recitationOf(w.arabic) : mode === "root" ? !!w.root : true)))
+  const make = () => shuffle(source.filter(w => (mode === "listen" ? !!recitationOf(w.arabic) : mode === "root" ? !!w.root : mode === "cloze" ? EXAMPLE_SPOTS[w.id] !== undefined : true)))
     .slice(0, 10).map(w => wordDrill(w, mode, "test")).filter((d): d is Drill => !!d);
   if (running) {
     return <section className="card p-4 sm:p-6"><Round drills={make} learner={learner} onExit={() => { setRunning(false); window.scrollTo({ top: 0 }); }} /></section>;

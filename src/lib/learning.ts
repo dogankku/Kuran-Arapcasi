@@ -46,8 +46,9 @@ const MAX_INTERVAL = 180;
 /**
  * Cevabı işler. Aralık günde en çok bir kez uzar: aynı gün üst üste doğru cevap
  * kısa süreli hafızayı ölçer, kelimeyi "öğrenildi" yapmaz.
+ * `memory`: öğrencinin tekrarlardaki hatırlama oranından gelen çarpan (unutan için 1'den küçük).
  */
-export function updateProgress(old: WordProgress, answer: Answer, now: Date = new Date()): WordProgress {
+export function updateProgress(old: WordProgress, answer: Answer, now: Date = new Date(), memory = 1): WordProgress {
   const today = dayOf(now);
   const next: WordProgress = { ...old, goodDays: old.goodDays ?? 0, lastAnswer: answer, lastStudiedAt: now.toISOString() };
 
@@ -57,7 +58,8 @@ export function updateProgress(old: WordProgress, answer: Answer, now: Date = ne
     next.goodDays = (old.goodDays ?? 0) + 1;
     next.lastGoodDay = today;
     next.repetitions = old.repetitions + 1;
-    next.interval = next.repetitions === 1 ? 1 : next.repetitions === 2 ? 3 : Math.min(MAX_INTERVAL, Math.round(Math.max(3, old.interval) * old.easeFactor));
+    next.interval = next.repetitions === 1 ? 1 : next.repetitions === 2 ? Math.max(2, Math.round(3 * memory))
+      : Math.min(MAX_INTERVAL, Math.max(old.interval + 1, Math.round(Math.max(3, old.interval) * old.easeFactor * memory)));
     next.easeFactor = Math.min(2.8, old.easeFactor + 0.05);
     next.hard = false;
   } else if (answer === "hard") {

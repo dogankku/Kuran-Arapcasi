@@ -483,6 +483,36 @@ export async function emit({ text, morphology, entries, stems, ROOT, PUBLIC_DIR,
     "PRACTICE", `Record<"hal" | "belirlilik" | "cins" | "ortac" | "ikili" | "yasak", { w: number; f: string; a: [number, number, number]; v: string; n?: 2 }[]>`, chosen,
     "Gramer alıştırmaları için Kur'an'dan gerçek örnekler (w: kelime id, f: biçim, a: yer, v: doğru cevap, n: kelime sayısı)."), "utf8");
 
+  // ── 7) Anlayabileceğin ayetler: kelimelerinin neredeyse tamamı kartlarda olan kısa ayetler ──
+  const passages = [];
+  const seenText = new Set();
+  for (const [ref, list] of text) {
+    if (list.length < 3 || list.length > 9) continue;
+    const ids = stems.get(ref).flat().map(entry => entry.vocab);
+    const plain = list.map(skeleton).join(" ");
+    if (ids.filter(Boolean).length / ids.length < 0.85 || new Set(ids).size < 3 || seenText.has(plain)) continue;
+    seenText.add(plain); // Rahmân suresindeki tekrar gibi aynı ayetler bir kez alınır
+    passages.push([...ref.split(":").map(Number), ...ids]);
+  }
+  writeFileSync(join(GENERATED_DIR, "passages.ts"), toTs(
+    "PASSAGES", "[surah: number, ayah: number, ...words: number[]][]", passages,
+    "Kısa ve kartlarla anlaşılabilir ayetler: [sure, ayet, ...kelime kartları]; kartı olmayan kelime 0."), "utf8");
+
+  // ── 8) Boşluk doldurma: kelimenin kendi örnek ayetindeki sırası ────────────
+  const spots = {};
+  for (const word of words) {
+    const tokens = word.example_arabic.trim().split(/\s+/);
+    const found = locate(simple.get(word.example_ref) ?? [], word.example_arabic);
+    if (!found || tokens.length < 2 || found[1] - found[0] + 1 !== tokens.length) continue;
+    const map = mapOf(word.example_ref);
+    const at = tokens.findIndex((_, i) => stems.get(word.example_ref)[map[found[0] + i]].some(entry => entry.vocab === word.id));
+    // Aynı kelime ayette ikinci kez geçiyorsa boşluk kendini ele verir
+    if (at >= 0 && tokens.filter(t => skeleton(t) === skeleton(tokens[at])).length === 1) spots[word.id] = at;
+  }
+  writeFileSync(join(GENERATED_DIR, "exampleSpots.ts"), toTs(
+    "EXAMPLE_SPOTS", "Record<number, number>", spots,
+    "Kelime kartı → örnek ayette kaçıncı kelime olduğu (0'dan başlar); boşluk doldurma alıştırması için."), "utf8");
+
   // ── Özet ──────────────────────────────────────────────────────────────────
   const cardless = words.filter(word => !phrases.has(nfc(word.arabic)));
   console.log(`kelime kartı ${words.length}, ders ${lessons.length}, seslendirilebilen ifade ${phrases.size}, çekim örneği ${conjugation.length}`);

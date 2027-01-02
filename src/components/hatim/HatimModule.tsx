@@ -12,6 +12,7 @@ import { BASE_PATH } from "@/lib/asset";
 import { useRecitation, RecitePanel } from "@/components/hatim/ReciteMode";
 import { SurahPicker } from "@/components/hatim/SurahPicker";
 import { WordPanel } from "@/components/hatim/WordPanel";
+import { ThemeChoice } from "@/components/app/ViewSettings";
 import { Bar, Sheet, SheetClose } from "@/components/ui";
 import Icon from "@/components/Icon";
 
@@ -409,7 +410,7 @@ export default function HatimModule() {
             {reciting ? (
               <RecitePanel rec={rec} currentVerse={current} onClose={() => setReciting(false)} onJump={n => { setCurrent(n); scrollToAyah(n); }} />
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="player flex items-center gap-2">
                 <button type="button" onClick={() => change({ speed: SPEEDS[(SPEEDS.indexOf(settings.speed) + 1) % SPEEDS.length] })} className="chip !px-2.5 min-w-12 justify-center tabular-nums" aria-label={`Hız ${settings.speed}, değiştir`}>{String(settings.speed).replace(".", ",")}×</button>
                 <div className="flex-1 flex items-center justify-center gap-1 min-[360px]:gap-2.5">
                   <button type="button" disabled={current <= 1} onClick={() => void play(current - 1)} className="btn btn-plain !p-0 w-11 text-xl" aria-label="Önceki ayet"><Icon name="geri" /></button>
@@ -446,7 +447,7 @@ function SettingsPanel({ settings, change, onClose, hasMarks }: { settings: Sett
   const toggle = (key: "meal" | "gloss" | "marks" | "follow", title: string, text: string) => (
     <label className="flex items-center gap-3 py-2.5 border-b border-line/60 cursor-pointer">
       <span className="flex-1"><span className="block font-medium">{title}</span><span className="block text-muted text-sm">{text}</span></span>
-      <input type="checkbox" checked={settings[key]} onChange={event => change({ [key]: event.target.checked })} className="w-6 h-6 accent-[#0E5E4A]" />
+      <input type="checkbox" checked={settings[key]} onChange={event => change({ [key]: event.target.checked })} className="w-6 h-6 accent-[var(--color-leaf)]" />
     </label>
   );
   const choice = <T extends string | number>(label: string, value: T, list: [T, string][], pick: (v: T) => void) => (
@@ -463,7 +464,7 @@ function SettingsPanel({ settings, change, onClose, hasMarks }: { settings: Sett
       {toggle("meal", "Meal", "Diyanet İşleri meali, ayetin altında")}
       {toggle("gloss", "Kelime altı anlam", "Her kelimenin Türkçesi kendi altında")}
       {toggle("marks", "Öğrendiklerimi işaretle", hasMarks ? "Kartlarından öğrendiğin kelimelerin altı çizilir" : "Kelime kartlarını öğrendikçe burada altları çizilir")}
-      {choice("Yazı boyu", settings.size, [[0, "Küçük"], [1, "Orta"], [2, "Büyük"]], size => change({ size }))}
+      {choice("Ayet yazısının boyu", settings.size, [[0, "Küçük"], [1, "Orta"], [2, "Büyük"]], size => change({ size }))}
       <div className="py-2.5 border-b border-line/60">
         <div className="font-medium mb-1.5">Okuyucu</div>
         <div className="grid gap-1.5" role="group" aria-label="Okuyucu">
@@ -476,6 +477,7 @@ function SettingsPanel({ settings, change, onClose, hasMarks }: { settings: Sett
       </div>
       {choice("Her ayeti tekrarla", settings.repeat, [[1, "Kapalı"], [3, "3 kez"], [5, "5 kez"], [0, "Ben durdurana dek"]], repeat => change({ repeat: repeat as Settings["repeat"] }))}
       {toggle("follow", "Sonraki ayete geç", "Ayet bitince okumaya devam eder")}
+      <div className="pt-4"><ThemeChoice /></div>
     </div>
   );
 }

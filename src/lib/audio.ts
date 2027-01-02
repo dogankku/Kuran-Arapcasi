@@ -3,6 +3,7 @@
 //  · Ayet kaydı: Islamic Network (cdn.islamic.network)
 import { getGlobalAyah } from "@/data/surahList";
 import { PHRASE_PLACES } from "@/data/generated/phrases";
+import { playbackRate } from "@/lib/view";
 
 export interface Reciter { id: string; name: string; edition: string }
 
@@ -37,6 +38,13 @@ export function recitationOf(text: string): string[] | null {
   if (whole) return [ayahUrl(surah, ayah)];
   return Array.from({ length: last - first + 1 }, (_, i) => wordUrl([surah, ayah, first + i]));
 }
+
+// ─── Otomatik ses ───────────────────────────────────────────────────────────
+
+const SOUND_KEY = "ayet-otomatik-ses";
+/** Kelime tanıtılınca ve cevaptan sonra ses kendiliğinden çalınsın mı? */
+export const autoSound = (): boolean => { try { return localStorage.getItem(SOUND_KEY) !== "kapali"; } catch { return true; } };
+export const setAutoSound = (on: boolean): void => { try { localStorage.setItem(SOUND_KEY, on ? "acik" : "kapali"); } catch { /* kayıt kapalı */ } };
 
 // ─── Çalar ──────────────────────────────────────────────────────────────────
 // Tek bir ses öğesi kullanılır: iOS, dokunuşla başlatılan öğenin sonraki kayıtları da çalmasına izin verir;
@@ -74,7 +82,7 @@ export function playUrls(urls: readonly string[], done: (result: PlayResult) => 
     if (session !== own) return;
     onTrack?.(index);
     audio.src = urls[index];
-    audio.playbackRate = 1;
+    audio.defaultPlaybackRate = audio.playbackRate = playbackRate();
     audio.play().catch((error: unknown) => {
       if ((error as Error)?.name !== "AbortError") finish("hata");
     });

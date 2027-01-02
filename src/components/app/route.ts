@@ -9,7 +9,7 @@ const SECTIONS: SectionId[] = ["bugun", "kelimeler", "gramer", "kuran", "ilerlem
 /** Eski sürümün bölüm adları: kayıtlı yer imleri boşa düşmesin */
 const OLD: Record<string, string> = {
   hoca: "bugun", yol: "bugun", kelime: "kelimeler/dersler", kokler: "kelimeler/sozluk", gorseller: "kelimeler/sozluk", quiz: "kelimeler/test", tekrar: "kelimeler/tekrar",
-  morfo: "gramer/kaliplar", ayet: "kuran/ayetler", sure: "kuran/sureler", rutbe: "ilerleme",
+  morfo: "gramer/kaliplar", ayet: "kuran/ayetler", sure: "kuran/sureler", rutbe: "ilerleme/kelimeler",
 };
 
 export function parseRoute(hash: string): Route {
@@ -26,6 +26,8 @@ const subscribe = (notify: () => void) => {
 };
 
 export function go(path: string): void { window.location.hash = path; }
+/** Geçmişe yeni kayıt eklemeden adresi değiştirir: dersten çıkınca geri tuşu derse değil, önceki ekrana götürür. */
+export function goBack(path: string): void { window.location.replace(`#${path}`); }
 
 export function useRoute(): Route {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash, () => "");

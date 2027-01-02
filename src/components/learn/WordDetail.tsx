@@ -6,14 +6,20 @@ import { Ar, Listen, Rich, WordArt } from "@/components/ui";
 import Icon from "@/components/Icon";
 
 const STATUS = {
-  yeni: ["Yeni", "tag"],
-  ogreniliyor: ["Öğreniliyor", "tag tag-gold"],
-  ogrenildi: ["Öğrenildi", "tag tag-leaf"],
+  yeni: ["Yeni", "tag", null],
+  ogreniliyor: ["Öğreniliyor", "tag tag-gold", "filiz"],
+  ogrenildi: ["Öğrenildi", "tag tag-leaf", "onay"],
 } as const;
 
-export function StatusTag({ progress }: { progress: WordProgress | undefined }) {
-  const [label, className] = STATUS[wordStatus(progress)];
-  return <span className={className}>{label}</span>;
+/** `compact`: dar ekranda yazı yerine yalnız simge (liste satırlarında kelimeye yer kalsın) */
+export function StatusTag({ progress, compact = false }: { progress: WordProgress | undefined; compact?: boolean }) {
+  const [label, className, icon] = STATUS[wordStatus(progress)];
+  if (!compact) return <span className={className}>{label}</span>;
+  return (
+    <span className={`${className} ${icon ? "max-sm:!px-1.5 max-sm:!py-1.5" : "max-sm:hidden"}`} title={label}>
+      {icon && <Icon name={icon} className="sm:hidden text-base" />}<span className="max-sm:sr-only">{label}</span>
+    </span>
+  );
 }
 
 function family(word: Word): Word[] {

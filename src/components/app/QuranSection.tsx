@@ -6,7 +6,9 @@ import { sentenceAnalyses } from "@/data/sentences";
 import { SENTENCE_WORDS } from "@/data/generated/sentenceWords";
 import type { ProgressMap, Surah } from "@/data/types";
 import { DEFAULT_RECITER, RECITERS, RECITER_STORAGE_KEY, ayahUrl, playUrls, stopAudio } from "@/lib/audio";
-import { sentenceById, sentenceDrills, stepOf } from "@/lib/tutor";
+import { sentenceById, stepOf } from "@/lib/tutor";
+import { sentenceDrills } from "@/lib/drills";
+import { readablePassages } from "@/lib/plan";
 import { percent } from "@/lib/learning";
 import { readPlace } from "@/lib/quranPlace";
 import type { Learner } from "@/components/app/useLearner";
@@ -15,6 +17,7 @@ import { Tabs } from "@/components/app/Tabs";
 import { LEVEL_NAME } from "@/components/app/GrammarSection";
 import { DrillRunner, type DrillResult } from "@/components/learn/Drills";
 import { SentenceBody } from "@/components/learn/Lessons";
+import { PassageView } from "@/components/learn/Passage";
 import { PASS } from "@/components/learn/Session";
 import { Ar, Bar, Empty, Rich } from "@/components/ui";
 import Icon from "@/components/Icon";
@@ -27,14 +30,42 @@ function surahShare(id: number, progress: ProgressMap): number {
 }
 
 export function QuranSection({ learner, route }: { learner: Learner; route: Route }) {
-  const tab = ["sureler", "ayetler"].includes(route.tab) ? route.tab : "oku";
+  const tab = ["anla", "sureler", "ayetler"].includes(route.tab) ? route.tab : "oku";
   return (
     <>
-      <Tabs base="kuran" active={tab} label="Kur'an bölümleri" items={[{ id: "oku", label: "Oku" }, { id: "sureler", label: "Kelime kelime sureler" }, { id: "ayetler", label: "Ayet analizi" }]} />
+      <Tabs base="kuran" active={tab} label="Kur'an bölümleri" items={[{ id: "oku", label: "Oku" }, { id: "anla", label: "Anlama" }, { id: "sureler", label: "Sureler" }, { id: "ayetler", label: "Ayet analizi" }]} />
       {tab === "oku" && <Read progress={learner.progress} />}
+      {tab === "anla" && <Readable learner={learner} />}
       {tab === "sureler" && (route.item ? <SurahView key={route.item} id={Number(route.item)} /> : <SurahList progress={learner.progress} />)}
       {tab === "ayetler" && (route.item ? <Analysis key={route.item} id={Number(route.item)} learner={learner} /> : <AnalysisList learner={learner} />)}
     </>
+  );
+}
+
+/** Çalışılan kelimelerle anlaşılabilecek ayetler, birer birer */
+function Readable({ learner }: { learner: Learner }) {
+  const { progress, habits } = learner;
+  const list = useMemo(() => readablePassages(progress, habits), [progress, habits]);
+  const understood = Object.values(habits.passages).filter(rate => rate === 2).length;
+  const [skipped, setSkipped] = useState(0);
+  const passage = list[skipped % Math.max(1, list.length)];
+  if (!passage) {
+    return <Empty icon="kitap" title="Henüz anlayabileceğin bir ayet yok">Kelime çalıştıkça, kelimelerinin çoğunu bildiğin ayetler burada açılır. Fâtiha kelimelerinden sonra ilk ayetler gelir. <a href="#kelimeler/dersler" className="text-leaf underline">Kelime derslerine git</a></Empty>;
+  }
+  return (
+    <section className="card p-4 sm:p-6 max-w-2xl mx-auto">
+      <div className="flex items-baseline justify-between gap-3 mb-2">
+        <h2 className="text-2xl font-bold">Bu ayeti anlayabilirsin</h2>
+        <span className="text-muted text-sm whitespace-nowrap">{understood > 0 ? `${understood} ayet anlaşıldı` : `${list.length} ayet hazır`}</span>
+      </div>
+      <PassageView key={`${passage.surah}:${passage.ayah}`} surah={passage.surah} ayah={passage.ayah} onRate={(rate, ms) => {
+        learner.setHabits(h => ({ ...h, passages: { ...h.passages, [`${passage.surah}:${passage.ayah}`]: rate } }));
+        if (rate !== 1) learner.answerSkill("ayet", rate === 2, ms);
+        setSkipped(0);
+        window.scrollTo({ top: 0 });
+      }} />
+      {list.length > 1 && <button type="button" onClick={() => setSkipped(n => n + 1)} className="btn btn-plain w-full mt-2">Başka bir ayet göster</button>}
+    </section>
   );
 }
 
@@ -44,15 +75,15 @@ function Read({ progress }: { progress: ProgressMap }) {
   return (
     <div className="grid gap-4">
       <section className="card p-4 sm:p-6">
-        <h2 className="text-3xl font-bold mb-2">Kur&apos;an Oku</h2>
-        <ul className="grid gap-2 text-soft leading-relaxed mb-5">
+        <h2 className="text-3xl font-bold mb-3">Kur&apos;an Oku</h2>
+        {place ? <a href={place.href} className="btn btn-primary btn-big w-full">Devam et: {place.name}, {place.ayah}. ayet</a> : <a href={`${BASE_PATH}/hatim/#1`} className="btn btn-primary btn-big w-full">Fâtiha&apos;dan başla</a>}
+        <a href={`${BASE_PATH}/hatim/#sec`} className="btn btn-plain w-full mt-1 mb-2">{place ? "Başka sure seç" : "Sure seç"}</a>
+        <ul className="grid gap-2 text-soft leading-relaxed">
           <li><Icon name="ses" className="text-leaf" /> Hafızı dinlerken okunan kelime işaretlenir.</li>
           <li><Icon name="ayet" className="text-leaf" /> Bir kelimeye dokun: anlamı, kökü ve dil bilgisi çözümlemesi açılır.</li>
           <li><Icon name="onayDaire" className="text-leaf" /> Öğrendiğin kelimelerin altı çizilir; ne kadarını anladığını görürsün.</li>
           <li><Icon name="mikrofon" className="text-leaf" /> Ben okuyayım: ezberden okurken yanlış ve atlanan kelimeleri gösterir.</li>
         </ul>
-        {place ? <a href={place.href} className="btn btn-primary btn-big w-full">Devam et: {place.name}, {place.ayah}. ayet</a> : <a href={`${BASE_PATH}/hatim/#1`} className="btn btn-primary btn-big w-full">Fâtiha&apos;dan başla</a>}
-        {place && <a href={`${BASE_PATH}/hatim/#sec`} className="btn btn-plain w-full mt-1">Başka sure seç</a>}
       </section>
       <SurahList progress={progress} />
     </div>
@@ -116,7 +147,7 @@ function SurahView({ id }: { id: number }) {
       </div>
       <ol className="grid gap-3">
         {surah.verses.map(verse => (
-          <li key={verse.number} className={`card-soft p-3.5 ${playing === verse.number ? "!border-leaf !bg-[#EEF6F1]" : ""}`}>
+          <li key={verse.number} className={`card-soft p-3.5 ${playing === verse.number ? "!border-leaf !bg-ok" : ""}`}>
             <div className="flex items-start gap-3">
               <button type="button" onClick={() => (playing === verse.number ? stopAudio() : play(verse.number, verse.number))} aria-label={`${verse.number}. ayeti dinle`}
                 className="w-11 h-11 shrink-0 rounded-full border border-gold text-bronze font-semibold flex items-center justify-center">{playing === verse.number ? <Icon name="duraklat" /> : verse.number}</button>
@@ -180,7 +211,7 @@ function Analysis({ id, learner }: { id: number; learner: Learner }) {
       <h2 className="text-2xl font-bold mb-3">{sentence.title}</h2>
       {phase === "read" && <><SentenceBody sentence={sentence} /><button type="button" onClick={() => { setPhase("drill"); top(); }} className="btn btn-primary btn-big w-full mt-5">Kendini sına</button></>}
       {phase === "drill" && (
-        <DrillRunner drills={drills} onAnswer={(d, ok) => learner.answerDrill(d, ok, stepOf(`s:${id}`))}
+        <DrillRunner drills={drills} onAnswer={(d, ok, info) => learner.answerDrill(d, ok, info, stepOf(`s:${id}`))}
           onFinish={r => { const step = stepOf(`s:${id}`); if (step && r.correct / r.total >= PASS) learner.stepDone(step, r.correct / r.total, false); setResult(r); setPhase("result"); top(); }} />
       )}
       {phase === "result" && result && (

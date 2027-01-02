@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { grammarTopics } from "@/data/grammar";
 import { morphPatterns } from "@/data/morphology";
 import type { GrammarTopic, Level } from "@/data/types";
-import { grammarById, grammarDrills, stepOf } from "@/lib/tutor";
+import { grammarById, stepOf } from "@/lib/tutor";
+import { grammarDrills } from "@/lib/drills";
 import type { Learner } from "@/components/app/useLearner";
 import type { Route } from "@/components/app/route";
 import { Tabs } from "@/components/app/Tabs";
@@ -90,7 +91,7 @@ function Topic({ id, learner }: { id: number; learner: Learner }) {
           {next && <a href={`#gramer/konular/${next.id}`} className="btn btn-plain w-full mt-1"><span>Sonraki konu: <Rich text={next.title} /></span></a>}
         </>
       )}
-      {phase === "drill" && <DrillRunner key={round} drills={drills} onAnswer={(d, ok) => learner.answerDrill(d, ok, stepOf(`g:${topic.id}`))} onFinish={finish} />}
+      {phase === "drill" && <DrillRunner key={round} drills={drills} onAnswer={(d, ok, info) => learner.answerDrill(d, ok, info, stepOf(`g:${topic.id}`))} onFinish={finish} />}
       {phase === "result" && result && (
         <div className="text-center py-4">
           <div className="text-5xl text-leaf"><Icon name={result.correct / result.total >= PASS ? "onayDaire" : "tekrarOk"} /></div>

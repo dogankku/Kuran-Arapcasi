@@ -31,7 +31,7 @@ export function SearchSheet({ open, onClose, onPick, progress }: {
                       <span className="block font-medium"><Rich text={word.turkish_meaning} /></span>
                       <span className="block text-muted text-xs">{word.transliteration} · {word.part_of_speech}</span>
                     </span>
-                    <StatusTag progress={progress[word.id]} />
+                    <StatusTag compact progress={progress[word.id]} />
                   </button>
                 </li>
               ))}

@@ -2,13 +2,19 @@
 /**
  * "Ben okuyayım" modu — kullanıcının kendi tilavetini dinler, okuduğu kelimeyi
  * takip eder ve ezber hatalarını (yanlış / atlanan / fazladan kelime, atlanan
- * bölüm) işaretler. Tilawa (@tilawa/core) cihazda çalışır; ses hiçbir yere
- * gönderilmez. Model ilk kullanımda bir kez indirilir, sonra önbellekten gelir.
+ * bölüm) işaretler. İstenirse harf, hareke ve uzatmalara da bakar; bunlar hata
+ * değil "bir daha dinle" notudur. Tilawa (@tilawa/core) cihazda çalışır; ses
+ * hiçbir yere gönderilmez. Model ilk kullanımda indirilir, sonra önbellekten gelir.
+ *
+ * Ölçüm (Ocak 2027): üç hafızın sekiz suresinde (111 ayet) yanlış alarm yok; atlanan
+ * ayet ve kelime yakalanıyor, kesilen uzatma yakalanıyor; tek hareke ve ayn/hemze
+ * değişikliği kaçabiliyor. Bu yüzden sonuç "hata bulunmadı" der, "kusursuz" demez.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { CheckerEvent, EngineEvent, Microphone, Tilawa, TilawaSession, TrackerState } from "@tilawa/core";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CheckerEvent, EngineEvent, Microphone, PronunciationErrorClass, Tilawa, TilawaSession, TrackerState } from "@tilawa/core";
 import type { Verse } from "@/lib/quranData";
-import { Bar } from "@/components/ui";
+import { wordUrl } from "@/lib/audio";
+import { Ar, Bar, Listen, Rich } from "@/components/ui";
 import Icon from "@/components/Icon";
 
 export type ReciteStatus = "idle" | "loading" | "listening" | "stopping" | "done" | "error";
@@ -19,6 +25,29 @@ export const ERROR_LABELS: Record<string, string> = {
   added_word: "Fazladan kelime",
   skipped_passage: "Atlanan bölüm",
 };
+
+/** Telaffuz notunda karışan harf ikilisi; derste okunduysa hocanın "karıştırdıkların" çalışmasına girer */
+export const LETTER_PAIRS: Partial<Record<PronunciationErrorClass, [string, string]>> = {
+  consonant_h_ha: ["ح", "ه"], consonant_ain_hamza: ["ع", "ء"], consonant_sad_sin: ["ص", "س"], consonant_dad_dal: ["ض", "د"],
+  consonant_ta_ta: ["ط", "ت"], consonant_qaf_kaf: ["ق", "ك"], consonant_dhal_zay: ["ذ", "ز"], consonant_tha_sin: ["ث", "س"],
+  consonant_zha_dhal: ["ظ", "ذ"], consonant_kha_ha: ["خ", "ح"], consonant_shin_sin: ["ش", "س"],
+};
+const VOICE_LABELS: Partial<Record<PronunciationErrorClass, string>> = {
+  short_vowel: "Hareke farklı duyuldu", long_vowel: "Uzun ses farklı duyuldu", vowel_length: "Uzatma süresi farklı", consonant_other: "Bir harf farklı duyuldu",
+  missing_shadda: "Şedde belirgin değil", madd_natural: "Uzatma süresine dikkat", tafkheem: "Kalın ve ince okunuşa dikkat", ghunna: "Gunneyi (genizden sesi) tut", qalqalah: "Kalkaleye dikkat",
+};
+export function noteLabel(note: CheckerEvent): string {
+  const kind = note.errorClass as PronunciationErrorClass;
+  const pair = LETTER_PAIRS[kind];
+  if (pair) return `${pair[0]} ile ${pair[1]} karışmış olabilir`;
+  if (kind === "madd_natural" && note.madd) return note.madd.direction === "short" ? "Uzatma kısa kaldı" : "Uzatma fazla tutuldu";
+  return VOICE_LABELS[kind] ?? "Okunuşuna bir daha bak";
+}
+const isNote = (c: CheckerEvent) => !(c.errorClass in ERROR_LABELS);
+const markOf = (c: CheckerEvent) => (isNote(c) ? "suspect" : c.errorClass === "omitted_word" || c.errorClass === "skipped_passage" ? "omitted" : "wrong");
+
+const VOICE_KEY = "ayet-telaffuz";
+const voiceOn = () => { try { return localStorage.getItem(VOICE_KEY) !== "kapali"; } catch { return true; } };
 
 // Model tek sefer yüklenir, sayfa boyunca paylaşılır
 let tilawaPromise: Promise<Tilawa> | null = null;
@@ -54,8 +83,10 @@ export function useRecitation({
   const [progress, setProgress] = useState(0);
   const [tracker, setTracker]   = useState<TrackerState>("acquiring");
   const [level, setLevel]       = useState(0);
-  const [mistakes, setMistakes] = useState<CheckerEvent[]>([]);
+  const [found, setFound]       = useState<CheckerEvent[]>([]);
   const [error, setError]       = useState("");
+  const [voice, setVoice]       = useState(true);
+  useEffect(() => setVoice(voiceOn()), []);
 
   const sessionRef  = useRef<TilawaSession | null>(null);
   const micRef      = useRef<Microphone | null>(null);
@@ -94,11 +125,11 @@ export function useRecitation({
       checksRef.current.set(e.id, e);
       const el = elFor(e.location.ayah, e.location.word);
       if (el) {
-        if (e.state === "suspected") el.dataset.recite = "suspect";
-        else if (e.state === "confirmed") el.dataset.recite = e.errorClass === "omitted_word" || e.errorClass === "skipped_passage" ? "omitted" : "wrong";
-        else el.dataset.recite = "done"; // resolved (kendini düzeltti) / uncertain
+        // "suspected" gösterilmez: motor şüphesinin yarısını kendisi geri alır
+        if (e.state === "confirmed") el.dataset.recite = markOf(e);
+        else if (e.state !== "suspected") el.dataset.recite = "done"; // kendini düzeltti ya da karar verilemedi
       }
-      setMistakes([...checksRef.current.values()].filter(c => c.state === "confirmed"));
+      setFound([...checksRef.current.values()].filter(c => c.state === "confirmed"));
     }
   }, [elFor]);
 
@@ -111,10 +142,10 @@ export function useRecitation({
       if (mic) await mic.stop(); else await session.end();
     } catch { /* oturum zaten bitmiş olabilir */ }
     const final = session.mistakes();
-    setMistakes(final);
+    setFound(final);
     final.forEach(c => {
       const el = elFor(c.location.ayah, c.location.word);
-      if (el) el.dataset.recite = c.errorClass === "omitted_word" || c.errorClass === "skipped_passage" ? "omitted" : "wrong";
+      if (el) el.dataset.recite = markOf(c);
     });
     if (currentRef.current?.dataset.recite === "current") currentRef.current.dataset.recite = "done";
     session.dispose();
@@ -125,14 +156,14 @@ export function useRecitation({
 
   const start = useCallback(async (fromAyah: number) => {
     if (!versesRef.current.length) return;
-    setError(""); setMistakes([]); checksRef.current = new Map();
+    setError(""); setFound([]); checksRef.current = new Map();
     clearMarks(); lastAyahRef.current = 0; setTracker("acquiring");
     try {
       setStatus("loading");
       const tilawa = await loadTilawa(f => setProgress(f));
       const session = tilawa.startMemorization(
         { surah: surahNum, fromAyah, toAyah: versesRef.current.length },
-        { confirm: { after: "next-word" } },
+        { confirm: { after: "next-word" }, pronunciation: voiceOn() },
       );
       sessionRef.current = session;
       session.subscribe(handleEvent);
@@ -150,7 +181,7 @@ export function useRecitation({
   }, [surahNum, handleEvent, clearMarks]);
 
   const reset = useCallback(() => {
-    clearMarks(); setMistakes([]); setError(""); setStatus("idle");
+    clearMarks(); setFound([]); setError(""); setStatus("idle");
   }, [clearMarks]);
 
   // Sure değişince ya da ekrandan çıkınca dinlemeyi kapat
@@ -164,7 +195,15 @@ export function useRecitation({
   }, [surahNum]);
   useEffect(() => { reset(); }, [surahNum, reset]);
 
-  return { status, progress, tracker, level, mistakes, error, start, stop, reset, elFor };
+  const changeVoice = useCallback((on: boolean) => {
+    setVoice(on);
+    try { localStorage.setItem(VOICE_KEY, on ? "acik" : "kapali"); } catch { /* kayıt kapalı */ }
+  }, []);
+  const mistakes = useMemo(() => found.filter(c => !isNote(c)), [found]);
+  const notes = useMemo(() => found.filter(isNote), [found]);
+  const textOf = (ayah: number, word: number): string => versesRef.current.find(v => v.n === ayah)?.words[word - 1]?.text ?? "";
+
+  return { surahNum, status, progress, tracker, level, mistakes, notes, voice, changeVoice, textOf, error, start, stop, reset, elFor };
 }
 
 const TRACKER_TEXT: Record<TrackerState, string> = {
@@ -175,29 +214,34 @@ const TRACKER_TEXT: Record<TrackerState, string> = {
 };
 
 export function RecitePanel({
-  rec, currentVerse, onClose, onJump,
+  rec, currentVerse, onClose, onJump, closeLabel = "Hafızı dinle",
 }: {
   rec: ReturnType<typeof useRecitation>;
   currentVerse: number;
   onClose: () => void;
   onJump: (ayah: number) => void;
+  closeLabel?: string;
 }) {
   const { status } = rec;
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
       {status === "idle" && (
         <div className="flex flex-col gap-2">
-          <p className="text-[13px] text-soft text-center leading-snug">
+          <p className="text-sm text-soft text-center leading-snug">
             Sesli oku: okuduğun kelime yeşil çerçeveyle takip edilir, hatalar kırmızıyla işaretlenir.
           </p>
           <button onClick={() => rec.start(currentVerse)}
             className="btn btn-primary btn-big">
             <Icon name="mikrofon" /> {currentVerse}. ayetten başla
           </button>
-          <details className="text-xs text-muted text-center leading-snug">
-            <summary className="cursor-pointer min-h-6">Nasıl çalışır?</summary>
+          <label className="flex items-center justify-center gap-2.5 min-h-11 cursor-pointer text-sm">
+            <input type="checkbox" checked={rec.voice} onChange={event => rec.changeVoice(event.target.checked)} className="w-5 h-5 accent-[var(--color-leaf)]" />
+            Harf, hareke ve uzatmalara da bak (deneme)
+          </label>
+          <details className="text-sm text-muted text-center leading-snug">
+            <summary className="cursor-pointer min-h-8">Nasıl çalışır?</summary>
             İlk kullanımda okuma modeli indirilir (yaklaşık 42 MB; kablosuz ağda yap), sonra önbellekten açılır. Sesin cihazından çıkmaz.
-            Şimdilik ezber hatalarını yakalar; tecvid ve telaffuz kontrolü yapmaz. Çok hızlı (hadr) okuma ve çocuk sesleri henüz desteklenmiyor.
+            Atlanan ve yanlış kelimeyi iyi yakalar; harf, hareke ve uzatma notları yanılabilir ve her kusuru yakalamaz: bir hocaya okumanın yerini tutmaz. Çok hızlı okuma ve çocuk sesleri henüz desteklenmiyor.
           </details>
         </div>
       )}
@@ -218,7 +262,7 @@ export function RecitePanel({
             className="relative w-14 h-14 shrink-0 rounded-full flex items-center justify-center text-paper disabled:opacity-60"
             style={{ background: "var(--color-brick)" }}>
             <span aria-hidden className="absolute inset-0 rounded-full"
-              style={{ boxShadow: `0 0 0 ${4 + rec.level * 10}px rgba(178,58,46,.18)`, transition: "box-shadow .12s" }} />
+              style={{ boxShadow: `0 0 0 ${4 + rec.level * 10}px color-mix(in srgb, var(--color-brick) 20%, transparent)`, transition: "box-shadow .12s" }} />
             <span className="w-4 h-4 rounded-[3px] bg-paper" />
           </button>
           <div className="flex-1 min-w-0">
@@ -232,10 +276,9 @@ export function RecitePanel({
 
       {status === "done" && (
         <div className="flex flex-col gap-2">
-          <div className="text-sm font-semibold text-center">
-            {rec.mistakes.length === 0
-              ? "Mâşâallah, hata bulunmadı."
-              : `${rec.mistakes.length} hata bulundu. Üzerine dokunarak o ayete git.`}
+          <div className="font-semibold text-center">
+            {rec.mistakes.length ? `${rec.mistakes.length} hata bulundu. Üzerine dokunarak o ayete git.`
+              : rec.notes.length ? "Kelimelerde hata bulunmadı." : "Mâşâallah, hata bulunmadı."}
           </div>
           {rec.mistakes.length > 0 && (
             <ul className="max-h-36 overflow-y-auto flex flex-col gap-1.5">
@@ -250,9 +293,23 @@ export function RecitePanel({
               ))}
             </ul>
           )}
+          {rec.notes.length > 0 && (
+            <div className="rounded-xl bg-honey px-3 py-2.5">
+              <p className="text-sm text-bronze leading-snug mb-1.5">Şu kelimeleri hafızdan bir daha dinle; yanılmış olabilirim:</p>
+              <ul className="max-h-40 overflow-y-auto grid gap-1.5">
+                {rec.notes.map(n => (
+                  <li key={n.id} className="flex items-center gap-2.5 rounded-xl bg-paper px-3 py-1">
+                    <Ar word className="text-xl min-w-16">{rec.textOf(n.location.ayah, n.location.word)}</Ar>
+                    <button type="button" onClick={() => onJump(n.location.ayah)} className="flex-1 min-w-0 text-start text-sm leading-snug"><Rich text={noteLabel(n)} /><span className="text-muted"> · {n.location.ayah}. ayet</span></button>
+                    <Listen compact urls={[wordUrl([rec.surahNum, n.location.ayah, n.location.word])]} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <button onClick={() => rec.start(currentVerse)} className="btn btn-primary">Tekrar oku</button>
-            <button onClick={() => { rec.reset(); onClose(); }} className="btn btn-outline">Hafızı dinle</button>
+            <button onClick={() => { rec.reset(); onClose(); }} className="btn btn-outline">{closeLabel}</button>
           </div>
         </div>
       )}

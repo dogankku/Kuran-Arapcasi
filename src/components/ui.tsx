@@ -100,8 +100,8 @@ export function Ring({ known, studied, text, size = 92 }: { known: number; studi
   const arc = (share: number) => `${Math.max(0, Math.min(1, share)) * length} ${length}`;
   return (
     <svg role="img" aria-label={`Kur'an'daki kelimelerin ${text} kadarını tanıyorsun`} width={size} height={size} viewBox="0 0 92 92" className="shrink-0">
-      <circle cx="46" cy="46" r="38" fill="none" stroke="#EDE2C8" strokeWidth="8" />
-      <circle cx="46" cy="46" r="38" fill="none" stroke="#9CC9B6" strokeWidth="8" strokeDasharray={arc(studied)} transform="rotate(-90 46 46)" />
+      <circle cx="46" cy="46" r="38" fill="none" stroke="var(--color-track)" strokeWidth="8" />
+      <circle cx="46" cy="46" r="38" fill="none" stroke="var(--color-ring)" strokeWidth="8" strokeDasharray={arc(studied)} transform="rotate(-90 46 46)" />
       <circle cx="46" cy="46" r="38" fill="none" stroke="var(--color-leaf)" strokeWidth="8" strokeDasharray={arc(known)} transform="rotate(-90 46 46)" />
       <text x="46" y="53" textAnchor="middle" fontFamily="var(--font-display)" fontSize="23" fontWeight="700" fill="var(--color-leaf)" style={{ fontVariantNumeric: "lining-nums" }}>{text}</text>
     </svg>
@@ -128,9 +128,9 @@ export function WordArt({ word, className = "" }: { word: Word; className?: stri
     );
   }
   return (
-    <div aria-hidden className={`relative flex items-center justify-center overflow-hidden bg-leaf ${className}`}>
+    <div aria-hidden className={`relative flex items-center justify-center overflow-hidden bg-brand ${className}`}>
       <div className="mushaf-pattern absolute inset-0" style={{ opacity: .22, maskImage: "none", WebkitMaskImage: "none" }} />
-      <Ar word className="relative text-5xl text-[#F1E7CF]">{word.arabic}</Ar>
+      <Ar word className="relative text-5xl text-brand-ink">{word.arabic}</Ar>
     </div>
   );
 }

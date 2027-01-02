@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { BASE_PATH } from "@/lib/asset";
+import { VIEW_SCRIPT } from "@/lib/view";
+import { Offline } from "@/components/app/Offline";
 import "./fonts.css";
 import "./globals.css";
 
@@ -20,8 +22,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="tr">
-      <body>{children}</body>
+    // Yazı boyu ve tema, sayfa çizilmeden önce betikle yazılır; sunucudaki HTML'de bulunmaz
+    <html lang="tr" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: VIEW_SCRIPT }} /></head>
+      <body>{children}<Offline /></body>
     </html>
   );
 }

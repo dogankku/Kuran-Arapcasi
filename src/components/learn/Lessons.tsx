@@ -1,19 +1,36 @@
 "use client";
 // Ders anlatımları. Hoca akışı ile Gramer / Kur'an bölümleri aynı gövdeleri kullanır.
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import type { GrammarTopic, SentenceAnalysis, Word } from "@/data/types";
 import type { ReadingItem, ReadingLesson } from "@/data/readingTypes";
-import { grammarById, lessonById, letterByChar, sentenceAudio, sentenceById, type Step } from "@/lib/tutor";
-import { ayahUrl, playUrls, recitationOf, wordUrl } from "@/lib/audio";
+import { grammarById, lessonById, letterByChar, sentenceById, type Step } from "@/lib/tutor";
+import { sentenceAudio } from "@/lib/drills";
+import { autoSound, ayahUrl, playUrls, recitationOf, stopAudio, wordUrl } from "@/lib/audio";
 import { wordById } from "@/lib/learning";
 import { Ar, Bar, Listen, Rich } from "@/components/ui";
 import { WordDetail } from "@/components/learn/WordDetail";
+import { TracePad } from "@/components/learn/TracePad";
+import type { Recited } from "@/components/learn/ReciteLesson";
 import Icon from "@/components/Icon";
+
+// Okuma denetimi büyük bir kitaplıktır; yalnız "Hocaya oku" denince indirilir
+const ReciteLesson = dynamic(() => import("@/components/learn/ReciteLesson"), { ssr: false });
+
+/** Tanıtılan harf ya da kelime ekrana gelince sesi kendiliğinden çalınır (ses kapalı değilse). */
+function useIntroSound(urls: readonly string[] | null | undefined, key: string | number) {
+  useEffect(() => {
+    if (urls?.length && autoSound()) playUrls(urls);
+    return stopAudio;
+  // Yalnız tanıtılan öğe değişince
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+}
 
 export function Coach({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex gap-3 items-start">
-      <div aria-hidden className="w-11 h-11 shrink-0 rounded-t-[1.4rem] rounded-b-lg flex items-center justify-center text-2xl bg-leaf text-[#D9B66A]"><Icon name="mihrap" /></div>
+      <div aria-hidden className="w-11 h-11 shrink-0 rounded-t-[1.4rem] rounded-b-lg flex items-center justify-center text-2xl bg-brand text-brand-ink"><Icon name="mihrap" /></div>
       <div className="card-soft !rounded-tl-sm px-4 py-3 leading-relaxed flex-1 min-w-0">{children}</div>
     </div>
   );
@@ -21,7 +38,7 @@ export function Coach({ children }: { children: React.ReactNode }) {
 
 // ─── Okuma dersleri ─────────────────────────────────────────────────────────
 
-function ItemRow({ item }: { item: ReadingItem }) {
+export function ItemRow({ item }: { item: ReadingItem }) {
   return (
     <li className="card-soft flex items-center gap-3 px-3.5 py-2">
       <div className={`flex-1 min-w-0 ${item.ar.length > 14 ? "" : "flex items-center gap-4"}`}>
@@ -36,7 +53,7 @@ function ItemRow({ item }: { item: ReadingItem }) {
   );
 }
 
-function LetterCard({ char }: { char: string }) {
+export function LetterCard({ char }: { char: string }) {
   const letter = letterByChar[char];
   return (
     <li className="card-soft p-4">
@@ -44,7 +61,7 @@ function LetterCard({ char }: { char: string }) {
         <Ar className="text-6xl w-16 text-center !leading-[1.5]">{char}</Ar>
         <div className="flex-1">
           <div className="font-bold text-lg">{letter.name} <span className="font-normal text-base text-bronze">· {letter.sound}</span></div>
-          <p className="text-muted text-sm leading-relaxed">{letter.tip}</p>
+          <p className="text-soft leading-relaxed">{letter.tip}</p>
         </div>
       </div>
       {char !== "ء" && (
@@ -62,7 +79,53 @@ function LetterCard({ char }: { char: string }) {
   );
 }
 
-export function ReadingBody({ lesson }: { lesson: ReadingLesson }) {
+/** Harf dersi: önce kısa anlatım, sonra her harf tek tek; dinle, biçimlerini gör, parmağınla yaz. */
+function LettersIntro({ lesson, onStart }: { lesson: ReadingLesson; onStart: () => void }) {
+  const [page, setPage] = useState(0); // 0. sayfa anlatım, sonrakiler harfler
+  const letters = lesson.letters!;
+  const letter = page ? letterByChar[letters[page - 1]] : null;
+  const last = page === letters.length;
+  useIntroSound(letter?.example.audio ? [wordUrl(letter.example.audio)] : null, page);
+  const show = (next: number) => { setPage(next); window.scrollTo({ top: 0 }); };
+  return (
+    <div>
+      {letter ? (
+        <>
+          <div className="flex items-center gap-3 mb-3">
+            <div className="flex-1"><Bar value={(page / letters.length) * 100} label="Harf tanıtımı" /></div>
+            <span className="text-muted text-sm tabular-nums">{page}/{letters.length}</span>
+          </div>
+          <ul className="mb-3"><LetterCard key={letter.char} char={letter.char} /></ul>
+          <TracePad char={letter.char} name={letter.name} />
+        </>
+      ) : (
+        <>
+          <Coach><Rich text={lesson.explain} /></Coach>
+          <ul className="flex justify-center gap-3 mt-5" dir="rtl">{letters.map(char => <li key={char} className="card-soft px-4"><Ar className="text-5xl !leading-[1.7]">{char}</Ar></li>)}</ul>
+        </>
+      )}
+      <StepFoot index={page} last={last} next={page ? "Sıradaki harf" : "Harfleri tanı"} onBack={() => show(page - 1)} onNext={() => (last ? onStart() : show(page + 1))} />
+      {!last && <button type="button" onClick={onStart} className="btn btn-plain w-full mt-2">Bu harfleri biliyorum, doğrudan sor</button>}
+    </div>
+  );
+}
+
+/** Tek tek tanıtılan harf ve kelimelerin altındaki gezinme düğmeleri */
+function StepFoot({ index, last, next, onBack, onNext }: { index: number; last: boolean; next: string; onBack: () => void; onNext: () => void }) {
+  return (
+    <div className="sticky-foot mt-4">
+      <div className="card p-2.5 shadow-lg flex gap-2">
+        <button type="button" disabled={index === 0} onClick={onBack} className="btn btn-soft btn-big" aria-label="Önceki"><Icon name="geri" /></button>
+        <button type="button" onClick={onNext} className="btn btn-primary btn-big flex-1">{last ? "Alıştırmaya geç" : next} <Icon name="ileri" /></button>
+      </div>
+    </div>
+  );
+}
+
+export type ReciteResult = (surah: number, title: string, result: Recited) => void;
+
+export function ReadingBody({ lesson, onRecite }: { lesson: ReadingLesson; onRecite?: ReciteResult }) {
+  const [reciting, setReciting] = useState(false);
   return (
     <div>
       <Coach><Rich text={lesson.explain} /></Coach>
@@ -79,15 +142,26 @@ export function ReadingBody({ lesson }: { lesson: ReadingLesson }) {
               </div>
               <div dir="rtl" lang="ar" className="flex flex-wrap gap-x-2.5">
                 {verse.words.map((word, i) => (
-                  <button key={i} type="button" onClick={() => playUrls([wordUrl([lesson.surah!, verse.n, i + 1])])}
-                    className="ar ar-word text-3xl rounded-lg px-1 hover:text-leaf hover:bg-mint">{word}</button>
+                  <button key={i} type="button" data-word-key={`${verse.n}-${i}`} onClick={() => playUrls([wordUrl([lesson.surah!, verse.n, i + 1])])}
+                    className="q-word ar ar-word text-3xl hover:text-leaf">{word}</button>
                 ))}
               </div>
             </li>
           ))}
         </ol>
       )}
-      {lesson.verses && <p className="text-muted text-sm mt-3">Önce ayeti dinle, sonra kelimelere tek tek dokunup ardından tekrar et.</p>}
+      {lesson.verses && <p className="text-muted mt-3">Önce ayeti dinle, sonra kelimelere tek tek dokunup ardından tekrar et.</p>}
+      {lesson.verses && lesson.surah && onRecite && (
+        <section data-reciting={reciting || undefined} className="card-soft p-4 mt-4">
+          <h3 className="text-xl font-bold"><Icon name="mikrofon" className="text-leaf" /> Hocaya oku</h3>
+          {!reciting ? (
+            <>
+              <p className="text-soft leading-relaxed mt-1 mb-3">Sureyi sesli oku; okuduğun kelimeyi takip edip yanlış, atlanan ya da fazladan okunanları işaretleyeyim. İstersen bu adımı geçebilirsin.</p>
+              <button type="button" onClick={() => setReciting(true)} className="btn btn-outline w-full">Okumaya hazırım</button>
+            </>
+          ) : <div className="mt-3"><ReciteLesson surah={lesson.surah} verses={lesson.verses} onClose={() => setReciting(false)} onResult={result => onRecite(lesson.surah!, lesson.title.replace("Okuma pratiği: ", ""), result)} /></div>}
+        </section>
+      )}
     </div>
   );
 }
@@ -97,6 +171,8 @@ export function ReadingBody({ lesson }: { lesson: ReadingLesson }) {
 function WordsIntro({ words, onStart }: { words: Word[]; onStart: () => void }) {
   const [index, setIndex] = useState(0);
   const last = index === words.length - 1;
+  useIntroSound(recitationOf(words[index].arabic), index);
+  const show = (next: number) => { setIndex(next); window.scrollTo({ top: 0 }); };
   return (
     <div>
       <div className="flex items-center gap-3 mb-3">
@@ -104,14 +180,7 @@ function WordsIntro({ words, onStart }: { words: Word[]; onStart: () => void }) 
         <span className="text-muted text-sm tabular-nums">{index + 1}/{words.length}</span>
       </div>
       <WordDetail key={words[index].id} word={words[index]} />
-      <div className="sticky-foot mt-4">
-        <div className="card p-2.5 shadow-lg flex gap-2">
-          <button type="button" disabled={index === 0} onClick={() => setIndex(index - 1)} className="btn btn-soft" aria-label="Önceki kelime"><Icon name="geri" /></button>
-          <button type="button" onClick={() => (last ? onStart() : setIndex(index + 1))} className="btn btn-primary flex-1">
-            {last ? "Alıştırmaya geç" : "Sıradaki kelime"} <Icon name="ileri" />
-          </button>
-        </div>
-      </div>
+      <StepFoot index={index} last={last} next="Sıradaki kelime" onBack={() => show(index - 1)} onNext={() => (last ? onStart() : show(index + 1))} />
       {!last && <button type="button" onClick={onStart} className="btn btn-plain w-full mt-2">Bu kelimeleri biliyorum, doğrudan sor</button>}
     </div>
   );
@@ -186,14 +255,21 @@ export function SentenceBody({ sentence }: { sentence: SentenceAnalysis }) {
 
 // ─── Adım anlatımı (hoca akışı) ─────────────────────────────────────────────
 
-export function LessonIntro({ step, onStart }: { step: Step; onStart: () => void }) {
+export function LessonIntro({ step, wordIds = step.wordIds, onStart, onRecite }: {
+  step: Step;
+  /** Dersin bugün çalışılacak kelimeleri */
+  wordIds?: number[];
+  onStart: () => void;
+  onRecite?: ReciteResult;
+}) {
   if (step.kind === "words") {
-    const list = (step.wordIds ?? []).map(id => wordById.get(id)).filter((w): w is Word => !!w);
+    const list = (wordIds ?? []).map(id => wordById.get(id)).filter((w): w is Word => !!w);
     return <WordsIntro words={list} onStart={onStart} />;
   }
+  if (step.kind === "reading" && lessonById[step.lessonId!].letters) return <LettersIntro lesson={lessonById[step.lessonId!]} onStart={onStart} />;
   return (
     <div>
-      {step.kind === "reading" && <ReadingBody lesson={lessonById[step.lessonId!]} />}
+      {step.kind === "reading" && <ReadingBody lesson={lessonById[step.lessonId!]} onRecite={onRecite} />}
       {step.kind === "grammar" && <GrammarBody topic={grammarById.get(step.grammarId!)!} />}
       {step.kind === "sentence" && <SentenceBody sentence={sentenceById.get(step.sentenceId!)!} />}
       <div className="sticky-foot mt-5"><button type="button" onClick={onStart} className="btn btn-primary btn-big w-full shadow-lg">Alıştırmaya geç <Icon name="ileri" /></button></div>

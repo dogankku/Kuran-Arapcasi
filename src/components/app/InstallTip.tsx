@@ -38,7 +38,7 @@ export function InstallTip({ learner }: { learner: Learner }) {
           : `${studied} kelime çalıştın ve kayıt yalnız bu cihazda. Arada bir yedek dosyası indirmek iyi olur.`}
       </p>
       <div className="flex gap-2 mt-3">
-        <a href="#ilerleme" className="btn btn-primary">Yedek al</a>
+        <a href="#ilerleme/ayarlar" className="btn btn-primary">Yedek al</a>
         <button type="button" onClick={hide} className="btn btn-plain">Şimdi değil</button>
       </div>
     </section>

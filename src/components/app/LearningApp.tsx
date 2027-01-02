@@ -12,6 +12,7 @@ import { WordsSection } from "@/components/app/WordsSection";
 import { GrammarSection } from "@/components/app/GrammarSection";
 import { QuranSection } from "@/components/app/QuranSection";
 import { ProgressSection } from "@/components/app/ProgressSection";
+import { ViewSheet } from "@/components/app/ViewSettings";
 import { BASE_PATH } from "@/lib/asset";
 import { CLOUD_ENABLED } from "@/lib/cloud";
 import Icon, { Logo, type IconName } from "@/components/Icon";
@@ -31,6 +32,7 @@ export default function LearningApp() {
   const learner = useLearner();
   const route = useRoute();
   const [searching, setSearching] = useState(false);
+  const [viewing, setViewing] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const word = openId === null ? undefined : wordById.get(openId);
   const due = useMemo(() => (learner.ready ? dueWords(learner.progress, learner.today).length : 0), [learner.ready, learner.progress, learner.today]);
@@ -39,18 +41,14 @@ export default function LearningApp() {
     <div className="app-body max-w-5xl mx-auto px-3 sm:px-5 relative">
       <div aria-hidden className="mushaf-pattern pointer-events-none absolute inset-x-0 top-0 h-56" />
 
-      <header className="relative flex items-center gap-2 py-3">
+      <header className="app-header relative flex items-center gap-2 py-3">
         <a href="#bugun" className="flex items-center gap-2.5 me-auto no-underline text-leaf min-w-0">
           <Logo size={38} className="shrink-0" />
-          <span className="font-display font-bold text-xl leading-none whitespace-nowrap max-[359px]:sr-only">Ayet Hafızası</span>
+          <span className="brand-name font-display font-bold text-xl leading-tight truncate max-[339px]:sr-only">Ayet Hafızası</span>
         </a>
-        {learner.ready && learner.streak.currentStreak > 0 && (
-          <a href="#ilerleme" className="chip !px-2.5 max-sm:hidden" title="Günlük seri" aria-label={`Günlük seri: ${learner.streak.currentStreak} gün`}>
-            <Icon name="kandil" className="text-bronze" /> <b className="tabular-nums">{learner.streak.currentStreak}</b>
-          </a>
-        )}
-        <button type="button" onClick={() => setSearching(true)} className="chip !px-3" aria-label="Kelime ara"><Icon name="ara" /></button>
-        <a href={`${BASE_PATH}/hatim/`} className="btn btn-primary !px-3.5 whitespace-nowrap"><Icon name="kitap" /> Kur&apos;an Oku</a>
+        <button type="button" onClick={() => setViewing(true)} className="chip !px-3 min-h-11" aria-label="Yazı boyu, gece görünümü ve ses"><span aria-hidden className="font-display font-bold text-lg leading-none">Aa</span></button>
+        <button type="button" onClick={() => setSearching(true)} className="chip !px-3 min-h-11" aria-label="Kelime ara"><Icon name="ara" className="text-lg" /></button>
+        <a href={`${BASE_PATH}/hatim/`} aria-label="Kur'an Oku" className="btn btn-primary !px-3.5 whitespace-nowrap"><Icon name="kitap" className="max-sm:hidden" /><span><span className="max-sm:hidden">Kur&apos;an </span>Oku</span></a>
       </header>
 
       <nav aria-label="Bölümler" className="app-nav">
@@ -74,11 +72,11 @@ export default function LearningApp() {
         )}
         {!learner.ready ? <div className="card h-72 animate-pulse" aria-busy="true" aria-label="Yükleniyor" /> : (
           <>
-            {route.section === "bugun" && <TodaySection learner={learner} />}
+            {route.section === "bugun" && <TodaySection learner={learner} route={route} />}
             {route.section === "kelimeler" && <WordsSection learner={learner} route={route} openWord={setOpenId} />}
             {route.section === "gramer" && <GrammarSection learner={learner} route={route} />}
             {route.section === "kuran" && <QuranSection learner={learner} route={route} />}
-            {route.section === "ilerleme" && <ProgressSection learner={learner} />}
+            {route.section === "ilerleme" && <ProgressSection learner={learner} route={route} />}
           </>
         )}
       </main>
@@ -87,6 +85,7 @@ export default function LearningApp() {
 
       <SearchSheet open={searching} onClose={() => setSearching(false)} progress={learner.progress}
         onPick={id => { setSearching(false); setOpenId(id); }} />
+      <ViewSheet open={viewing} onClose={() => setViewing(false)} />
       <Sheet open={!!word} onClose={() => setOpenId(null)} label={word ? `${word.turkish_meaning} kelimesi` : "Kelime"}>
         {word && (
           <div className="p-4 sm:p-5">

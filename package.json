@@ -1,6 +1,6 @@
 {
   "name": "ayet-hafizasi",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "engines": {
     "node": ">=22.18"
@@ -11,7 +11,8 @@
     "start": "npx serve out",
     "typecheck": "tsc --noEmit",
     "data": "node scripts/build-quran-data.mjs",
-    "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/lib/alias.mjs scripts/check-data.mjs"
+    "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/lib/alias.mjs scripts/check-data.mjs",
+    "benzetim": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/lib/alias.mjs scripts/sim-ogrenci.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.106.0",

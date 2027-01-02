@@ -1,6 +1,6 @@
 "use client";
 // Kelime kartları: önce yalnız Arapça, sonra cevap ve "ne kadar hatırladım" seçimi.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Answer, Word } from "@/data/types";
 import { stopAudio } from "@/lib/audio";
 import { Ar, Bar, Listen } from "@/components/ui";
@@ -8,14 +8,18 @@ import { WordDetail } from "@/components/learn/WordDetail";
 
 export function CardDeck({ words, onAnswer, onFinish }: {
   words: Word[];
-  onAnswer: (id: number, answer: Answer) => void;
+  /** ms: kartın görünmesinden cevabı açmaya kadar geçen süre */
+  onAnswer: (id: number, answer: Answer, ms: number) => void;
   onFinish: (result: { known: number; hard: number; wrong: number }) => void;
 }) {
   const [queue, setQueue] = useState(() => words.map(word => ({ word, again: false })));
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
   const [tally, setTally] = useState({ known: 0, hard: 0, wrong: 0 });
+  const shownAt = useRef(Date.now());
+  const thought = useRef(0);
   useEffect(() => stopAudio, []);
+  useEffect(() => { shownAt.current = Date.now(); }, [index]);
 
   const current = queue[index];
   if (!current) return null;
@@ -25,7 +29,7 @@ export function CardDeck({ words, onAnswer, onFinish }: {
     stopAudio();
     const next = again ? tally : { ...tally, [answer]: tally[answer] + 1 };
     if (!again) {
-      onAnswer(word.id, answer);
+      onAnswer(word.id, answer, thought.current);
       setTally(next);
     }
     const grown = answer === "wrong" && !again; // bilinmeyen kart aynı oturumda bir kez daha gelir
@@ -51,7 +55,7 @@ export function CardDeck({ words, onAnswer, onFinish }: {
             <div className="mt-5"><Listen text={word.arabic} /></div>
           </div>
           <div className="sticky-foot mt-4">
-            <button type="button" onClick={() => setOpen(true)} className="btn btn-primary btn-big w-full">Anlamını göster</button>
+            <button type="button" onClick={() => { thought.current = Date.now() - shownAt.current; setOpen(true); }} className="btn btn-primary btn-big w-full">Anlamını göster</button>
           </div>
           <p className="text-muted text-sm text-center mt-3">Önce içinden söyle, sonra göster.</p>
         </>
