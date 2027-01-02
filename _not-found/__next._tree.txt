@@ -1,2 +1,2 @@
-:HL["/Kuran-Arapcasi/_next/static/chunks/0io735mu74ans.css","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"/_not-found","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}},"staleTime":300,"buildId":"5Por0-WtPT_xgw7vareGn"}
+:HL["/Kuran-Arapcasi/_next/static/chunks/0sbhavcppzo4~.css","style"]
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"/_not-found","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}},"staleTime":300,"buildId":"fEn9BOttfgPmjppNpiqWw"}
