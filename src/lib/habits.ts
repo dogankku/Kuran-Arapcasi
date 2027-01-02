@@ -1,6 +1,7 @@
 // Öğrenci takibi: her cevaptan ve dersten alışkanlıkları ve beceri profilini çıkarır.
 // Hepsi bu cihazda hesaplanır ve saklanır; hiçbir yere gönderilmez.
 import { addDays, dayOf, daysBetween } from "@/lib/day";
+import { ANCHOR_GROUPS, type AnchorGroup } from "@/lib/anchors";
 
 export const HABITS_KEY = "ayet-aliskanlik-v1";
 
@@ -32,6 +33,8 @@ type AnswerRow = [number, number, 0 | 1, number];
 /** [başlangıç dakikası, çalışılan dakika, öğrenciye söylenen süre, bitti mi, bölümlerin olağan süresi] */
 type SessionRow = [number, number, number, 0 | 1, number];
 export type Confusion = { kind: "harf" | "kelime" | "kural"; a: string; b: string; count: number; last: string };
+/** Bir surenin hafıza yolu: sonraki yürüyüşün günü, aralığı ve son yürüyüşte takılınan duraklar (ayet numaraları) */
+export type PathState = { due: string; interval: number; slips: number[] };
 
 export type Habits = {
   v: 1;
@@ -47,16 +50,27 @@ export type Habits = {
   recall: [number, number];
   /** Okunan "anlayabileceğin ayet"ler → 0 anlamadım, 1 kısmen, 2 anladım */
   passages: Record<string, number>;
+  /** Çapa türü → tekrar günü gelen kelimelerde [hatırlanan, sorulan], eskiler ağırlığını yitirir */
+  anchors: Partial<Record<AnchorGroup, [number, number]>>;
+  /** Çapası tazelenen kelime → gün */
+  refreshed: Record<string, string>;
+  /** Sure numarası → hafıza yolu */
+  paths: Record<string, PathState>;
 };
 
 const KEEP_ANSWERS = 600;
 const KEEP_SESSIONS = 60;
 const KEEP_DAYS = 120;
 
-export const emptyHabits = (): Habits => ({ v: 1, goal: null, auto: true, answers: [], sessions: [], days: {}, confusions: {}, recall: [0, 0], passages: {} });
+export const emptyHabits = (): Habits => ({
+  v: 1, goal: null, auto: true, answers: [], sessions: [], days: {}, confusions: {}, recall: [0, 0], passages: {}, anchors: {}, refreshed: {}, paths: {},
+});
 
 const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const numbers = (row: unknown, length: number): row is number[] => Array.isArray(row) && row.length === length && row.every(n => typeof n === "number" && Number.isFinite(n));
+const isDay = (x: unknown): x is string => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
+/** Tablonun yalnız geçerli satırlarını alır */
+const rows = (raw: unknown, valid: (value: unknown, key: string) => boolean) => (isRecord(raw) ? Object.fromEntries(Object.entries(raw).filter(([key, value]) => valid(value, key))) : {});
 
 export function normalizeHabits(raw: unknown): Habits {
   const base = emptyHabits();
@@ -67,10 +81,13 @@ export function normalizeHabits(raw: unknown): Habits {
     auto: raw.auto !== false,
     answers: (Array.isArray(raw.answers) ? raw.answers : []).filter(r => numbers(r, 4) && r[1] >= 0 && r[1] < SKILLS.length).slice(-KEEP_ANSWERS) as AnswerRow[],
     sessions: (Array.isArray(raw.sessions) ? raw.sessions : []).filter(r => numbers(r, 5)).slice(-KEEP_SESSIONS) as SessionRow[],
-    days: isRecord(raw.days) ? Object.fromEntries(Object.entries(raw.days).filter(([day, row]) => /^\d{4}-\d{2}-\d{2}$/.test(day) && numbers(row, 2))) as Habits["days"] : {},
-    confusions: isRecord(raw.confusions) ? Object.fromEntries(Object.entries(raw.confusions).filter(([, c]) => isRecord(c) && typeof c.a === "string" && typeof c.b === "string" && typeof c.count === "number")) as Habits["confusions"] : {},
+    days: rows(raw.days, (row, day) => isDay(day) && numbers(row, 2)) as Habits["days"],
+    confusions: rows(raw.confusions, c => isRecord(c) && typeof c.a === "string" && typeof c.b === "string" && typeof c.count === "number") as Habits["confusions"],
     recall: numbers(raw.recall, 2) ? [raw.recall[0], raw.recall[1]] : [0, 0],
-    passages: isRecord(raw.passages) ? raw.passages as Habits["passages"] : {},
+    passages: rows(raw.passages, rate => typeof rate === "number") as Habits["passages"],
+    anchors: rows(raw.anchors, (row, group) => (ANCHOR_GROUPS as string[]).includes(group) && numbers(row, 2)) as Habits["anchors"],
+    refreshed: rows(raw.refreshed, isDay) as Habits["refreshed"],
+    paths: rows(raw.paths, p => isRecord(p) && isDay(p.due) && typeof p.interval === "number" && Array.isArray(p.slips)) as Habits["paths"],
   };
 }
 
@@ -85,6 +102,8 @@ export type AnswerEvent = {
   recall?: boolean;
   /** Yanlışta seçilen ile doğrusu arasındaki karışıklık */
   confusion?: Pick<Confusion, "kind" | "a" | "b"> | null;
+  /** Sorulan kelimenin çapa türü */
+  anchor?: AnchorGroup;
 };
 
 export const confusionKey = (c: Pick<Confusion, "kind" | "a" | "b">): string => `${c.kind}:${[c.a, c.b].sort().join("|")}`;
@@ -112,11 +131,40 @@ export function logAnswer(old: Habits, e: AnswerEvent, now: Date = new Date()): 
   const days = { ...h.days, [day]: [count + 1, good + (e.correct ? 1 : 0)] as [number, number] };
   const names = Object.keys(days);
   if (names.length > KEEP_DAYS) delete days[names.sort()[0]];
+  const counts = e.recall && e.skill !== "dinleme";
+  const tally = ([good, all]: [number, number] = [0, 0]): [number, number] => [good * 0.98 + (e.correct ? 1 : 0), all * 0.98 + 1];
   return {
     ...h, days,
     answers: [...h.answers, [Math.floor(now.getTime() / 60_000), SKILLS.indexOf(e.skill), e.correct ? 1 : 0, Math.round(Math.min(60_000, Math.max(0, e.ms)) / 100)] as AnswerRow].slice(-KEEP_ANSWERS),
-    recall: e.recall && e.skill !== "dinleme" ? [h.recall[0] * 0.98 + (e.correct ? 1 : 0), h.recall[1] * 0.98 + 1] : h.recall,
+    recall: counts ? tally(h.recall) : h.recall,
+    anchors: counts && e.anchor ? { ...h.anchors, [e.anchor]: tally(h.anchors[e.anchor]) } : h.anchors,
   };
+}
+
+// ─── Hafıza yolu ────────────────────────────────────────────────────────────
+
+/** Yürüyüşler arası gün: takılmadan yürünen yolun tekrarı ileri atılır. */
+const PATH_INTERVALS = [1, 3, 7, 16, 35, 60];
+
+/** Yol bir kez yüründü. `slips`: takılınan ayetler; yarısından çoğunda takılan ertesi gün yeniden yürür. */
+export function walkPath(h: Habits, surah: number, slips: number[], stations: number, today: string = dayOf()): Habits {
+  const last = h.paths[surah]?.interval ?? 0;
+  const interval = !slips.length ? PATH_INTERVALS.find(days => days > last) ?? last : slips.length <= stations / 2 ? Math.max(1, Math.round(last / 2)) : 1;
+  return { ...h, paths: { ...h.paths, [surah]: { due: addDays(today, interval), interval, slips } } };
+}
+
+// ─── Çapalar ────────────────────────────────────────────────────────────────
+
+/** Hangi tür çapa ne kadar tutuyor? Yalnız yeterince sorulmuş türler, en iyi tutan önce. */
+export function anchorRates(h: Habits): { group: AnchorGroup; rate: number; count: number }[] {
+  return ANCHOR_GROUPS.map(group => { const [good, all] = h.anchors[group] ?? [0, 0]; return { group, rate: all ? good / all : 0, count: Math.round(all) }; })
+    .filter(x => x.count >= 8).sort((a, b) => b.rate - a.rate);
+}
+/** Ötekilerden belirgin geride kalan çapa türü */
+export function weakAnchor(h: Habits): { group: AnchorGroup; rate: number; best: { group: AnchorGroup; rate: number } } | null {
+  const rates = anchorRates(h);
+  const best = rates[0], worst = rates[rates.length - 1];
+  return rates.length >= 2 && worst.rate < 0.75 && best.rate - worst.rate >= 0.12 ? { group: worst.group, rate: worst.rate, best } : null;
 }
 
 export type SessionLog = {

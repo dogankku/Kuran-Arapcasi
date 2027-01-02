@@ -1,20 +1,23 @@
 "use client";
-// Kelime kartları: önce yalnız Arapça, sonra cevap ve "ne kadar hatırladım" seçimi.
+// Hafıza kartları adım adım açılır: yalnız Arapça, istenirse çapa, sonra anlamı. Çapaya bakılan kart "bildim" sayılmaz.
 import { useEffect, useRef, useState } from "react";
 import type { Answer, Word } from "@/data/types";
 import { stopAudio } from "@/lib/audio";
-import { Ar, Bar, Listen } from "@/components/ui";
-import { WordDetail } from "@/components/learn/WordDetail";
+import { Bar, LeaveButton } from "@/components/ui";
+import { MemoryCard, OwnAnchor } from "@/components/learn/MemoryCard";
+import Icon from "@/components/Icon";
 
-export function CardDeck({ words, onAnswer, onFinish }: {
+export function CardDeck({ words, onAnswer, onFinish, onLeave }: {
   words: Word[];
   /** ms: kartın görünmesinden cevabı açmaya kadar geçen süre */
   onAnswer: (id: number, answer: Answer, ms: number) => void;
   onFinish: (result: { known: number; hard: number; wrong: number }) => void;
+  onLeave: () => void;
 }) {
   const [queue, setQueue] = useState(() => words.map(word => ({ word, again: false })));
   const [index, setIndex] = useState(0);
-  const [open, setOpen] = useState(false);
+  const [stage, setStage] = useState<0 | 1 | 2>(0);
+  const [cued, setCued] = useState(false);
   const [tally, setTally] = useState({ known: 0, hard: 0, wrong: 0 });
   const shownAt = useRef(Date.now());
   const thought = useRef(0);
@@ -35,42 +38,40 @@ export function CardDeck({ words, onAnswer, onFinish }: {
     const grown = answer === "wrong" && !again; // bilinmeyen kart aynı oturumda bir kez daha gelir
     if (grown) setQueue(q => [...q, { word, again: true }]);
     if (index + 1 >= queue.length && !grown) { onFinish(next); return; }
-    setOpen(false);
+    setStage(0);
+    setCued(false);
     setIndex(index + 1);
     window.scrollTo({ top: 0 });
   };
 
   return (
     <div>
-      <div className="flex items-center gap-3 mb-4">
+      <div className="flex items-center gap-2.5 mb-3">
+        <LeaveButton onClick={onLeave} label="Kartları bırak" />
         <div className="flex-1"><Bar value={(index / queue.length) * 100} label="Kart ilerlemesi" /></div>
         <span className="text-muted text-sm tabular-nums">{index + 1}/{queue.length}</span>
       </div>
 
-      {!open ? (
-        <>
-          <div className="card-soft px-4 py-12 text-center">
-            {again && <span className="tag tag-gold mb-3">Bir daha</span>}
-            <Ar word className="block text-6xl sm:text-7xl">{word.arabic}</Ar>
-            <div className="mt-5"><Listen text={word.arabic} /></div>
-          </div>
-          <div className="sticky-foot mt-4">
-            <button type="button" onClick={() => { thought.current = Date.now() - shownAt.current; setOpen(true); }} className="btn btn-primary btn-big w-full">Anlamını göster</button>
-          </div>
-          <p className="text-muted text-sm text-center mt-3">Önce içinden söyle, sonra göster.</p>
-        </>
-      ) : (
-        <>
-          <WordDetail word={word} />
-          <div className="sticky-foot mt-4">
-            <div className="card p-2.5 shadow-lg grid grid-cols-3 gap-2">
-              <button type="button" onClick={() => rate("wrong")} className="btn btn-danger !px-2">Bilemedim</button>
-              <button type="button" onClick={() => rate("hard")} className="btn btn-gold !px-2">Zorlandım</button>
-              <button type="button" onClick={() => rate("known")} className="btn btn-primary !px-2">Bildim</button>
-            </div>
-          </div>
-        </>
-      )}
+      {again && <p className="text-center mb-2"><span className="tag tag-gold">Bir daha</span></p>}
+      <MemoryCard word={word} stage={stage} />
+      {stage === 2 && <OwnAnchor key={word.id} word={word} />}
+      <div className="sticky-foot mt-4">
+        <div className="card p-2.5 shadow-lg flex gap-2">
+          {stage < 2 ? (
+            <>
+              {stage === 0 && <button type="button" onClick={() => { setStage(1); setCued(true); }} className="btn btn-soft btn-big flex-1 !px-2"><Icon name="kandil" /> Çapayı göster</button>}
+              <button type="button" onClick={() => { thought.current = Date.now() - shownAt.current; setStage(2); }} className="btn btn-primary btn-big flex-1 !px-2">Anlamını göster</button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => rate("wrong")} className="btn btn-danger btn-big flex-1 !px-2">Bilemedim</button>
+              <button type="button" onClick={() => rate("hard")} className="btn btn-gold btn-big flex-1 !px-2">{cued ? "Çapayla bildim" : "Zorlandım"}</button>
+              {!cued && <button type="button" onClick={() => rate("known")} className="btn btn-primary btn-big flex-1 !px-2">Bildim</button>}
+            </>
+          )}
+        </div>
+      </div>
+      {stage === 0 && <p className="text-muted text-sm text-center mt-3">Önce anlamını içinden söyle. Gelmezse çapasına bak.</p>}
     </div>
   );
 }

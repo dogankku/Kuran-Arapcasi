@@ -1,10 +1,11 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { dueWords, wordById } from "@/lib/learning";
 import { useLearner } from "@/components/app/useLearner";
 import { useRoute, type SectionId } from "@/components/app/route";
 import { Sheet, SheetClose } from "@/components/ui";
+import { AnchorProvider } from "@/components/learn/MemoryCard";
 import { WordDetail } from "@/components/learn/WordDetail";
 import { SearchSheet } from "@/components/app/SearchSheet";
 import { TodaySection } from "@/components/app/TodaySection";
@@ -35,9 +36,13 @@ export default function LearningApp() {
   const [viewing, setViewing] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const word = openId === null ? undefined : wordById.get(openId);
+  // Başka sayfaya geçince (ör. geri tuşu) açık pencere kapanır. Sözlük adresiyle açılan kelime bundan sonra açıldığı için etkilenmez.
+  useLayoutEffect(() => { setOpenId(null); setSearching(false); setViewing(false); }, [route.section, route.tab]);
+  const store = useMemo(() => ({ own: learner.anchors, save: learner.setAnchor }), [learner.anchors, learner.setAnchor]);
   const due = useMemo(() => (learner.ready ? dueWords(learner.progress, learner.today).length : 0), [learner.ready, learner.progress, learner.today]);
 
   return (
+    <AnchorProvider value={store}>
     <div className="app-body max-w-5xl mx-auto px-3 sm:px-5 relative">
       <div aria-hidden className="mushaf-pattern pointer-events-none absolute inset-x-0 top-0 h-56" />
 
@@ -95,5 +100,6 @@ export default function LearningApp() {
         )}
       </Sheet>
     </div>
+    </AnchorProvider>
   );
 }

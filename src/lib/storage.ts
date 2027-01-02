@@ -5,18 +5,20 @@ import { WORD_LESSONS } from "@/data/generated/vocabStats";
 import { DAYS_TO_KNOW, STORAGE_KEY, STREAK_KEY, emptyProgress, emptyStreak, isStudied, refreshStreak, wordById } from "@/lib/learning";
 import { TUTOR_STORAGE_KEY, normalizeTutor, type TutorState } from "@/lib/tutor";
 import { HABITS_KEY, normalizeHabits, type Habits } from "@/lib/habits";
+import { OWN_LIMIT, type OwnAnchors } from "@/lib/anchors";
 
-export type Snapshot = { progress: ProgressMap; streak: StreakData; tutor: TutorState; name: string; habits: Habits };
-type Raw = { progress: unknown; streak: unknown; tutor: unknown; name: unknown; habits?: unknown };
+export type Snapshot = { progress: ProgressMap; streak: StreakData; tutor: TutorState; name: string; habits: Habits; /** Öğrencinin kendi yazdığı hafıza çapaları */ anchors: OwnAnchors };
+type Raw = { progress: unknown; streak: unknown; tutor: unknown; name: unknown; habits?: unknown; anchors?: unknown };
 
 const NAME_KEY = "ayet-ad-v1";
+const ANCHORS_KEY = "ayet-capa-v1";
 const SCHEMA_KEY = "ayet-surum";
 const OLD_COPY_KEY = "ayet-eski-kayit";
 const BACKUP_KEY = "ayet-yedek-tarihi";
 /** Kayıt biçiminin sürümü. 2: birleşen kelimeler, ayrı gün sayacı, yeni kelime dersleri. */
 const SCHEMA = 2;
 /** Başka sekmede değişince yeniden okunacak kayıtlar */
-export const WATCHED_KEYS = [STORAGE_KEY, STREAK_KEY, TUTOR_STORAGE_KEY, NAME_KEY, HABITS_KEY];
+export const WATCHED_KEYS = [STORAGE_KEY, STREAK_KEY, TUTOR_STORAGE_KEY, NAME_KEY, HABITS_KEY, ANCHORS_KEY];
 
 const read = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = (key: string, value: string): boolean => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
@@ -51,6 +53,13 @@ function cleanProgress(raw: unknown): ProgressMap {
       lastGoodDay: typeof p.lastGoodDay === "string" ? p.lastGoodDay : undefined,
     };
   }
+  return out;
+}
+
+function cleanAnchors(raw: unknown): OwnAnchors {
+  const out: OwnAnchors = {};
+  if (!isRecord(raw)) return out;
+  for (const [key, text] of Object.entries(raw)) if (wordById.has(Number(key)) && typeof text === "string" && text.trim()) out[Number(key)] = text.trim().slice(0, OWN_LIMIT);
   return out;
 }
 
@@ -113,6 +122,7 @@ function toSnapshot(raw: Raw, schema: number): Snapshot {
     streak: refreshStreak(cleanStreak(raw.streak)),
     name: typeof raw.name === "string" ? raw.name.slice(0, 40) : "",
     habits: normalizeHabits(raw.habits),
+    anchors: cleanAnchors(raw.anchors),
   };
 }
 
@@ -120,7 +130,9 @@ export function loadSnapshot(): Snapshot {
   const raw = { progress: read(STORAGE_KEY), streak: read(STREAK_KEY), tutor: read(TUTOR_STORAGE_KEY) };
   const schema = Number(read(SCHEMA_KEY)) || (raw.progress || raw.tutor ? 1 : SCHEMA);
   if (schema < SCHEMA && !read(OLD_COPY_KEY)) write(OLD_COPY_KEY, JSON.stringify(raw)); // eski kayıt bir kez saklanır
-  return toSnapshot({ progress: parse(raw.progress), streak: parse(raw.streak), tutor: parse(raw.tutor), name: read(NAME_KEY) ?? "", habits: parse(read(HABITS_KEY)) }, schema);
+  return toSnapshot({
+    progress: parse(raw.progress), streak: parse(raw.streak), tutor: parse(raw.tutor), name: read(NAME_KEY) ?? "", habits: parse(read(HABITS_KEY)), anchors: parse(read(ANCHORS_KEY)),
+  }, schema);
 }
 
 /** Kaydedemezse (depolama dolu ya da kapalı) false döner; arayüz bunu kullanıcıya söyler. */
@@ -131,6 +143,7 @@ export function saveSnapshot(s: Snapshot): boolean {
     write(TUTOR_STORAGE_KEY, JSON.stringify(s.tutor)),
     write(NAME_KEY, s.name),
     write(HABITS_KEY, JSON.stringify(s.habits)),
+    write(ANCHORS_KEY, JSON.stringify(s.anchors)),
     write(SCHEMA_KEY, String(SCHEMA)),
   ].every(Boolean);
 }
@@ -153,14 +166,15 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
     tutor: { ...newer.tutor, placementDone: a.tutor.placementDone || b.tutor.placementDone, done: { ...a.tutor.done, ...b.tutor.done } },
     name: a.name || b.name,
     habits: mergeHabits(a.habits, b.habits),
+    anchors: { ...b.anchors, ...a.anchors },
   };
 }
 
-/** Son cevabı daha yeni olan cihazın alışkanlık kaydı geçerlidir; amaç ve okunan ayetler korunur. */
+/** Son cevabı daha yeni olan cihazın alışkanlık kaydı geçerlidir; amaç, okunan ayetler ve hafıza yolları korunur. */
 function mergeHabits(a: Habits, b: Habits): Habits {
   const last = (h: Habits) => h.answers[h.answers.length - 1]?.[0] ?? 0;
   const [main, other] = last(b) > last(a) ? [b, a] : [a, b];
-  return { ...main, goal: main.goal ?? other.goal, passages: { ...other.passages, ...main.passages } };
+  return { ...main, goal: main.goal ?? other.goal, passages: { ...other.passages, ...main.passages }, paths: { ...other.paths, ...main.paths } };
 }
 
 // ─── Yedek dosyası ──────────────────────────────────────────────────────────
@@ -177,7 +191,7 @@ export function readBackup(text: string): { snapshot: Snapshot; date: string | n
   const data = parse(text);
   if (!isRecord(data) || data.uygulama !== APP_ID || !isRecord(data.progress)) throw new Error("Bu dosya bir Ayet Hafızası yedeği değil.");
   return {
-    snapshot: toSnapshot({ progress: data.progress, streak: data.streak, tutor: data.tutor, name: data.name, habits: data.habits }, Number(data.surum) || SCHEMA),
+    snapshot: toSnapshot({ progress: data.progress, streak: data.streak, tutor: data.tutor, name: data.name, habits: data.habits, anchors: data.anchors }, Number(data.surum) || SCHEMA),
     date: date(data.tarih),
   };
 }

@@ -1,11 +1,14 @@
 // Günlük plan: hoca, öğrencinin alışkanlıklarına bakıp o günün dersini kurar ve her bölümün nedenini söyler.
-import type { ProgressMap } from "@/data/types";
+import type { ProgressMap, Word } from "@/data/types";
 import { PASSAGES } from "@/data/generated/passages";
+import { PATHS_BY_SURAH } from "@/data/loci";
+import { surahs } from "@/data/surahs";
+import { groupOf, pictureOf, stationPicture, type OwnAnchors } from "@/lib/anchors";
 import { dayOf, daysBetween } from "@/lib/day";
-import { dueWords, isStudied, wordById } from "@/lib/learning";
-import { READING_SHARE, SKILLS, SKILL_INFO, topConfusions, type Confusion, type Habits, type Profile, type Skill } from "@/lib/habits";
+import { dueWords, isStudied, orderedWords, wordById } from "@/lib/learning";
+import { READING_SHARE, SKILLS, SKILL_INFO, topConfusions, weakAnchor, type Confusion, type Habits, type Profile, type Skill } from "@/lib/habits";
 import { canContrast, canWorkOn, studiedMistakes, type Weights } from "@/lib/drills";
-import { PATH, letterByChar, nextSteps, stepOf, type Step, type TutorState } from "@/lib/tutor";
+import { PATH, READING_ORDER, letterByChar, nextSteps, stepOf, type Step, type TutorState } from "@/lib/tutor";
 
 export type PlanItem = {
   /** Yaklaşık süre, dakika (öğrencinin hızına göre) */
@@ -19,11 +22,13 @@ export type PlanItem = {
   | { type: "words-review"; wordIds: number[]; /** Aradan sonra: kolay sorularla */ gentle?: boolean }
   | { type: "mistakes"; keys: string[] }
   | { type: "contrast"; pairs: Confusion[] }
+  | { type: "anchors"; /** Sürekli unutulan kelimeler: çapaları tazelenir */ wordIds: number[] }
+  | { type: "path"; surah: number; /** Yol kuruldu, şimdi hatırlayarak yürünüyor */ recall: boolean }
   | { type: "skill"; skill: Skill }
   | { type: "passage"; surah: number; ayah: number }
 );
 
-export type PlanInput = { state: TutorState; progress: ProgressMap; habits: Habits; profile: Profile; today?: string };
+export type PlanInput = { state: TutorState; progress: ProgressMap; habits: Habits; profile: Profile; /** Öğrencinin kendi yazdığı çapalar */ anchors?: OwnAnchors; today?: string };
 
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));
 const percentOf = (x: number) => `%${Math.round(x * 100)}`;
@@ -88,7 +93,25 @@ export function readablePassages(progress: ProgressMap, habits: Habits): { surah
     .sort((a, b) => Number(habits.passages[`${a.surah}:${a.ayah}`] !== undefined) - Number(habits.passages[`${b.surah}:${b.ayah}`] !== undefined) || b.share - a.share);
 }
 
-export function buildDailyPlan({ state, progress, habits, profile, today = dayOf() }: PlanInput): PlanItem[] {
+/** Çapası tutmamış kelimeler: en az üç kez kaçmış, hâlâ bilinmeyen. Aynı kelime haftada en çok bir kez tazelenir. */
+export function slippingWords(progress: ProgressMap, habits: Habits, anchors: OwnAnchors = {}, today: string = dayOf()): Word[] {
+  const weak = weakAnchor(habits)?.group;
+  const fresh = (id: number) => { const day = habits.refreshed[id]; return !!day && daysBetween(day, today) < 7; };
+  return orderedWords.filter(({ id }) => { const p = progress[id]; return !!p && !p.known && p.wrongCount >= 3 && p.lastAnswer !== "known" && !fresh(id); })
+    .sort((a, b) => Number(groupOf(b.id, anchors) === weak) - Number(groupOf(a.id, anchors) === weak) || progress[b.id].wrongCount - progress[a.id].wrongCount);
+}
+
+const surahName = (id: number) => surahs.find(s => s.id === id)?.name ?? "";
+/** Bugün yürünecek hafıza yolu: önce günü gelen, yoksa okuması bitmiş ama yolu kurulmamış ilk sure */
+function pathOf(state: TutorState, habits: Habits, today: string): { surah: number; recall: boolean } | null {
+  const due = Object.entries(habits.paths).filter(([surah, p]) => PATHS_BY_SURAH[Number(surah)] && p.due <= today).sort((a, b) => a[1].due.localeCompare(b[1].due))[0];
+  if (due) return { surah: Number(due[0]), recall: true };
+  const read = READING_ORDER.filter(id => id.startsWith("P")).map(id => ({ surah: Number(id.slice(1)), done: state.done[`r:${id}`] }));
+  const next = read.find(x => x.done && dayOf(x.done.at) < today && !habits.paths[x.surah] && PATHS_BY_SURAH[x.surah]);
+  return next ? { surah: next.surah, recall: false } : null;
+}
+
+export function buildDailyPlan({ state, progress, habits, profile, anchors = {}, today = dayOf() }: PlanInput): PlanItem[] {
   const budget = planBudget(state, habits, profile, today);
   const plan: PlanItem[] = [];
   let left = budget;
@@ -110,19 +133,28 @@ export function buildDailyPlan({ state, progress, habits, profile, today = dayOf
     });
   }
 
-  // 2) Karıştırılan ikililer yan yana
+  // 2) Sürekli kaçan kelimeler: soru sormaktan önce çapa yeniden kurulur
+  const slipping = budget >= 10 ? slippingWords(progress, habits, anchors, today).slice(0, 3) : [];
+  if (slipping.length) {
+    add({
+      type: "anchors", wordIds: slipping.map(w => w.id), minutes: 1 + slipping.length,
+      why: slipping.length === 1 ? `${slipping[0].arabic} kelimesi ${progress[slipping[0].id].wrongCount} kez kaçtı; sahnesini yeniden kuralım.` : "Bu kelimeler en az üçer kez kaçtı; sahnelerini yeniden kuralım.",
+    });
+  }
+
+  // 3) Karıştırılan ikililer yan yana
   const pairs = topConfusions(habits, 2).filter(canContrast);
   if (pairs.length) {
     const times = pairs.reduce((sum, p) => sum + p.count, 0);
     add({ type: "contrast", pairs, minutes: 2, why: pairs.length === 1 ? `Son günlerde ${times} kez karıştı; ikisini yan yana çalışacağız.` : `${pairs.map(confusionLabel).join(", ")}: yan yana çalışacağız.` });
   }
 
-  // 3) Düzelmeyen yanlışlar (kelimelerin kendi takvimi var, karışan ikililer yukarıda)
+  // 4) Düzelmeyen yanlışlar (kelimelerin kendi takvimi var, karışan ikililer yukarıda)
   const covered = new Set(pairs.flatMap(p => (p.kind === "harf" ? [`letter:${p.a}`, `letter:${p.b}`] : p.kind === "kural" ? [`rule:${p.a}`, `rule:${p.b}`] : [])));
   const mistakes = studiedMistakes(state).filter(m => !m.key.startsWith("word:") && !covered.has(m.key)).slice(0, 4);
   if (mistakes.length >= 2) add({ type: "mistakes", keys: mistakes.map(m => m.key), minutes: 2, why: "Yanlış yaptığın konular, doğrusu oturana kadar geri gelir." });
 
-  // 4) Tekrar günü gelen dersler (kelime derslerinin kendi takvimi var)
+  // 5) Tekrar günü gelen dersler (kelime derslerinin kendi takvimi var)
   const dueSteps = Object.entries(state.review)
     .filter(([, r]) => dayOf(r.due) <= today)
     .sort((a, b) => a[1].due.localeCompare(b[1].due))
@@ -131,6 +163,16 @@ export function buildDailyPlan({ state, progress, habits, profile, today = dayOf
     .slice(0, budget < 15 ? 0 : budget <= 30 ? 1 : 2);
   for (const step of dueSteps) add({ type: "step", step, isReview: true, ...paced(Math.max(2, step.minutes - 2)), why: "Tekrar günü gelen ders." });
 
+  // 6) Hafıza yolu: surenin ayet sırası, yürünen bir yolla ezberlenir
+  const walk = budget >= 10 && !(rest && budget < 15) ? pathOf(state, habits, today) : null;
+  if (walk) {
+    const stations = PATHS_BY_SURAH[walk.surah].stations.length;
+    add({
+      type: "path", ...walk, ...paced(Math.max(1, Math.round(stations * (walk.recall ? 0.3 : 0.6)))),
+      why: walk.recall ? "Ayetleri sırasıyla hatırlayarak aynı yolu yürüyeceksin." : "Bu sureyi okudun; şimdi her ayeti hayalindeki bir yolun durağına bırakalım.",
+    });
+  }
+
   // Zayıf beceri çalışması ve günün ayeti sona konur; süreleri şimdiden ayrılır
   const focus = profile.ready && budget >= 10 ? profile.focus : null;
   const askedToday = focus ? habits.answers.filter(r => SKILLS[r[1]] === focus.skill && dayOf(r[0] * 60_000) === today).length : 0;
@@ -138,7 +180,7 @@ export function buildDailyPlan({ state, progress, habits, profile, today = dayOf
   const passage = budget >= 10 ? readablePassages(progress, habits)[0] : undefined;
   left -= (focusReady ? 2 : 0) + (passage ? 1 : 0);
 
-  // 5) Yeni dersler
+  // 7) Yeni dersler
   const hold = holdReason(progress, profile, budget, today);
   const queue = { okuma: nextSteps(state, progress, "okuma", 8), anlama: nextSteps(state, progress, "anlama", 20).filter(s => !hold || s.kind !== "words") };
   const next = chooseTracks(state, READING_SHARE[habits.goal ?? "namaz"]);
@@ -177,7 +219,7 @@ export function buildDailyPlan({ state, progress, habits, profile, today = dayOf
     if (!rest) first.why = first.wordIds.length < due.length ? `${due.length} kelime birikmiş; bugün en geciken ${first.wordIds.length} tanesi.` : "Biriken tekrarları bugün bitiriyoruz.";
   }
 
-  // 6) Zayıf beceri, 7) günün ayeti
+  // 8) Zayıf beceri, 9) günün ayeti
   if (focus && focusReady) {
     plan.push({
       type: "skill", skill: focus.skill, minutes: 2,
@@ -186,6 +228,15 @@ export function buildDailyPlan({ state, progress, habits, profile, today = dayOf
   }
   if (passage) plan.push({ type: "passage", surah: passage.surah, ayah: passage.ayah, minutes: 1, why: "Öğrendiğin kelimelerle anlayabileceğin bir ayet." });
   return plan;
+}
+
+/** Dersin kart ve durak resimleri; internet kesilirse ders resimsiz kalmasın diye önceden indirilir. */
+export function planPictures(plan: PlanItem[]): string[] {
+  return plan.flatMap(item => {
+    if (item.type === "path") return PATHS_BY_SURAH[item.surah].stations.map(stationPicture);
+    const ids = item.type === "words-review" || item.type === "anchors" || item.type === "step" ? item.wordIds ?? [] : [];
+    return ids.map(id => wordById.get(id)).filter((w): w is Word => !!w).map(pictureOf);
+  });
 }
 
 export const totalMinutes = (plan: PlanItem[]): number => plan.reduce((sum, item) => sum + item.minutes, 0);
@@ -197,6 +248,8 @@ export function planLabel(item: PlanItem): string {
     case "words-review": return `Kelime tekrarı: ${item.wordIds.length} kelime`;
     case "mistakes": return "Zorlandığın konular";
     case "contrast": return item.pairs.length === 1 ? `Karıştırdıkların: ${confusionLabel(item.pairs[0])}` : "Karıştırdıkların";
+    case "anchors": return item.wordIds.length === 1 ? "Çapa tazeleme: 1 kelime" : `Çapa tazeleme: ${item.wordIds.length} kelime`;
+    case "path": return `${item.recall ? "Hafıza yolu" : "Yeni hafıza yolu"}: ${surahName(item.surah)}`;
     case "skill": return `Güçlendirme: ${SKILL_INFO[item.skill].title.toLocaleLowerCase("tr-TR")}`;
     case "passage": return "Günün ayeti";
   }

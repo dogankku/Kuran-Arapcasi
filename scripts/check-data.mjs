@@ -13,12 +13,17 @@ import { READING } from "@/data/reading";
 import { PHRASE_PLACES } from "@/data/generated/phrases";
 import { QURAN_STEMS, WORD_COUNTS, WORD_LESSONS } from "@/data/generated/vocabStats";
 import { PATH, emptyTutor, lessonById } from "@/lib/tutor";
-import { canWorkOn, contrastDrills, drillsForMistakes, newWordDrills, placementDrills, retryOf, reviewDrills, skillDrills, stepDrills, studiedMistakes } from "@/lib/drills";
-import { SKILLS, emptyHabits, profileOf } from "@/lib/habits";
+import { anchorDrills, canWorkOn, contrastDrills, drillsForMistakes, matchDrills, newWordDrills, placementDrills, retryOf, reviewDrills, skillDrills, stepDrills, studiedMistakes } from "@/lib/drills";
+import { SKILLS, emptyHabits, normalizeHabits, profileOf, walkPath } from "@/lib/habits";
 import { buildDailyPlan, planLabel } from "@/lib/plan";
 import { decisionsOf, insightOf, verdictOf } from "@/lib/coach";
 import { emptyProgress, updateProgress } from "@/lib/learning";
 import { PASSAGES } from "@/data/generated/passages";
+import { ANCHORS } from "@/data/anchors";
+import { STORIES } from "@/data/stories";
+import { PATHS_BY_SURAH } from "@/data/loci";
+import { LESSON_CODES, LETTER_SHAPES } from "@/data/codes";
+import { maskOwn, maskScene } from "@/lib/anchors";
 import { buildQuestion, sharesMeaning } from "@/lib/quiz";
 import { describeParts } from "@/lib/morph";
 import { SURAH_LIST } from "@/data/surahList";
@@ -83,6 +88,35 @@ for (const [from, to] of Object.entries(MERGED_WORDS)) {
   if (!ids.has(to)) report(`birleşen kelime ${from}`, `hedef yok: ${to}`);
 }
 
+// ── Hafıza çapaları, hikâyeler, hafıza yolları ──────────────────────────────
+const picture = name => existsSync(join(ROOT, "public", name.startsWith("art/") ? `${name}.webp` : `capa/${name}.svg`));
+const starred = text => (text.match(/\*/g) ?? []).length % 2 === 0 && /\*[^*]+\*/.test(text);
+for (const w of words) {
+  const at = `çapa ${w.id} ${w.arabic}`;
+  const anchor = ANCHORS[w.id];
+  if (!anchor) { report(at, "çapası yok"); continue; }
+  const [key, kind, scene, icon] = anchor;
+  if (!key || !["a", "b", "y"].includes(kind)) report(at, `anahtar ya da tür hatalı: ${key} ${kind}`);
+  if (!starred(scene)) report(at, `anlam işaretlenmemiş: ${scene}`);
+  if (/\*/.test(maskScene(scene)) || !maskScene(scene).includes("____")) report(at, `gizlenmiş sahne hatalı: ${maskScene(scene)}`);
+  if (!!w.art === !!icon) report(at, w.art ? "hem resmi hem simgesi var" : "ne resmi ne simgesi var");
+  if (icon && !picture(icon)) report(at, `simge yok: ${icon}`);
+}
+for (const id of Object.keys(ANCHORS)) if (!ids.has(Number(id))) report(`çapa ${id}`, "böyle bir kelime yok");
+if (maskOwn("Kalede nöbetçi dedi ki: bu kim?", "dedi") !== "Kalede nöbetçi ____ ki: bu kim?" || maskOwn("Bulutun altında bu", "bu / şu") !== "Bulutun altında ____") report("kendi çapası", "anlam gizlenmiyor");
+WORD_LESSONS.forEach((lesson, i) => {
+  const told = [...(STORIES[i + 1] ?? "").matchAll(/\{(\d+)\|[^}]+\}/g)].map(m => Number(m[1]));
+  for (const id of lesson.words) if (told.filter(x => x === id).length !== 1) report(`hikâye ${i + 1}`, `kelime ${id} ${told.includes(id) ? "birden çok" : "geçmiyor"}`);
+  for (const id of told) if (!lesson.words.includes(id)) report(`hikâye ${i + 1}`, `başka dersin kelimesi: ${id}`);
+});
+for (const s of surahs) {
+  const path = PATHS_BY_SURAH[s.id];
+  if (path?.stations.length !== s.verses.length) report(`hafıza yolu ${s.id}`, `${path?.stations.length ?? 0} durak, ${s.verses.length} ayet`);
+  for (const station of path?.stations ?? []) if (!picture(station.picture) || !starred(station.scene)) report(`hafıza yolu ${s.id}`, `durak eksik: ${station.name}`);
+}
+for (const l of READING.letters) if (!LETTER_SHAPES[l.char]) report(`harf ${l.char}`, "şekil çapası yok");
+for (const id of Object.keys(LESSON_CODES)) if (!lessonById[id]) report(`hafıza kodu ${id}`, "böyle bir ders yok");
+
 // ── Gramer, ayet analizi, sureler ───────────────────────────────────────────
 for (const g of grammarTopics) {
   const at = `gramer ${g.id} ${g.title}`;
@@ -120,6 +154,11 @@ function checkDrill(where, d) {
     if (!d.hint) report(where, `dizme soruda Türkçe ipucu yok: ${d.answer}`);
     return;
   }
+  if (d.kind === "esle") {
+    if (!(d.pairs?.length >= 3 && d.pairs.length <= 5) || d.pairs.some(id => !ids.has(id)) || d.mistakeKey) report(where, `eşleştirme hatalı: ${d.pairs}`);
+    return;
+  }
+  if (d.cue && (!d.wordId || !d.hint?.includes("____"))) report(where, `çapa sorusu anlamı gizlemiyor: ${d.hint}`);
   if (d.blank !== undefined && d.text.trim().split(/\s+/)[d.blank] !== d.answer) report(where, `boşluk yanlış yerde: ${d.text} / ${d.answer}`);
   if (!d.options.includes(d.answer)) report(where, `doğru cevap seçeneklerde yok: ${d.prompt} ${d.text ?? ""}`);
   if (new Set(d.options).size !== d.options.length) report(where, `aynı seçenek iki kez: ${d.prompt} ${d.text ?? ""} → ${d.options.join(" / ")}`);
@@ -149,6 +188,8 @@ for (let round = 0; round < 3; round++) {
     if (list.length !== words.length) report("tekrar", `${words.length} kelimeden ${list.length} soru çıktı`);
     for (const d of list) checkDrill(`tekrar ${repetitions}`, d);
   }
+  const four = words.slice(round * 4, round * 4 + 4);
+  for (const d of [...anchorDrills(four), ...matchDrills(four, "denetim")]) checkDrill("çapa", d);
   for (const skill of SKILLS) {
     const list = skillDrills(skill, everything, studied);
     if (list.length < 8) report(`beceri ${skill}`, `yalnız ${list.length} soru`);
@@ -157,7 +198,7 @@ for (let round = 0; round < 3; round++) {
   }
 }
 // Ana ekranda "zorlandıkların" diye gösterilen her kaydın gerçekten sorusu olmalı
-for (const step of PATH) for (const d of stepDrills(step)) everything.mistakes[d.mistakeKey] = { key: d.mistakeKey, label: d.mistakeLabel, count: 1, last: new Date().toISOString() };
+for (const step of PATH) for (const d of stepDrills(step)) if (d.mistakeKey) everything.mistakes[d.mistakeKey] = { key: d.mistakeKey, label: d.mistakeLabel, count: 1, last: new Date().toISOString() };
 for (const w of words.slice(0, 60)) everything.mistakes[`okunus:${w.id}`] = { key: `okunus:${w.id}`, label: w.arabic, count: 1, last: new Date().toISOString() };
 const open = studiedMistakes(everything);
 if (open.length < Object.keys(everything.mistakes).length) report("zorlandıkların", `${Object.keys(everything.mistakes).length - open.length} kayıt çalışılamıyor`);
@@ -173,15 +214,20 @@ for (const [kind, a, b, least] of [["harf", "ح", "ه", 4], ["harf", "ا", "ع",
 if (contrastDrills([pair("kelime", "99999", "1"), pair("harf", "x", "y"), pair("kural", "yok", "yine yok")]).length) report("karşılaştırma", "bozuk kayıt soru üretti");
 
 // Günlük plan her durumda kurulmalı ve hocanın sözü boş kalmamalı
-for (const [name, state, progress] of [["ilk gün", { ...emptyTutor(), placementDone: true }, {}], ["hepsi bitmiş", everything, studied]]) {
+const slipped = { ...studied, [words[0].id]: { ...studied[words[0].id], known: false, wrongCount: 4, lastAnswer: "wrong" } };
+const yesterday = { ...everything, done: Object.fromEntries(Object.entries(everything.done).map(([id, x]) => [id, { ...x, at: new Date(Date.now() - 2 * 86_400_000).toISOString() }])) };
+for (const [name, state, progress, needs] of [["ilk gün", { ...emptyTutor(), placementDone: true }, {}, []], ["hepsi bitmiş", yesterday, slipped, ["anchors", "path"]]]) {
   const habits = emptyHabits();
   const profile = profileOf(habits);
   const plan = buildDailyPlan({ state, progress, habits, profile });
   if (!plan.length) report(`plan (${name})`, "boş");
+  for (const type of needs) if (!plan.some(item => item.type === type)) report(`plan (${name})`, `bölüm yok: ${type}`);
   for (const item of plan) if (!planLabel(item) || !(item.minutes > 0)) report(`plan (${name})`, `eksik bölüm: ${item.type}`);
   const input = { name: "", state, progress, habits, profile };
   if (!insightOf(input) || !verdictOf(input) || !decisionsOf(input).length) report(`hoca (${name})`, "söz yok");
 }
+const walked = [[], [], [2], []].reduce((h, slips) => walkPath(h, 1, slips, 7, "2027-01-01"), emptyHabits());
+if (walked.paths[1].interval !== 3 || normalizeHabits(JSON.parse(JSON.stringify(walked))).paths[1].interval !== 3) report("hafıza yolu", `aralık yanlış: ${walked.paths[1].interval}`);
 for (const [s, a, ...ids_] of PASSAGES) {
   if (!quran.has(`${s}:${a}`)) report("anlaşılır ayet", `${s}:${a} yok`);
   for (const id of ids_) if (id && !ids.has(id)) report("anlaşılır ayet", `${s}:${a} tanımsız kelime ${id}`);
@@ -191,11 +237,11 @@ for (const l of READING.lessons) for (const rule of l.rules ?? []) {
   if (!drillsForMistakes([`rule:${rule}`]).length) report(`kural ${rule}`, "alıştırması yok");
 }
 for (const w of words) {
-  for (const mode of ["meaning", "reverse", "root", "kind", "read", "cloze"]) {
+  for (const mode of ["meaning", "reverse", "root", "kind", "read", "cloze", "picture", "anchor"]) {
     const q = buildQuestion(w, mode);
     if (!q) continue;
     if (q.options.length !== 4 || new Set(q.options).size !== 4) report(`soru ${mode} ${w.arabic}`, q.options.join(" / "));
-    if (mode === "meaning" || mode === "reverse") {
+    if (mode === "meaning" || mode === "reverse" || mode === "picture" || mode === "anchor") {
       const rivals = q.options.filter(o => o !== q.answer).map(o => words.find(x => (mode === "meaning" ? x.turkish_meaning : x.arabic) === o));
       for (const r of rivals) if (r && r.id !== w.id && sharesMeaning(r, w)) report(`soru ${mode} ${w.arabic}`, `belirsiz seçenek: ${r.arabic} ${r.turkish_meaning}`);
     }

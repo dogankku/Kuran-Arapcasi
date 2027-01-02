@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   PATH, UNDERSTANDING_UNLOCK, isDone, lessonById, nextSteps, trackProgress, understandingUnlocked, type Step, type Track,
 } from "@/lib/tutor";
-import { buildDailyPlan, planLabel, totalMinutes, type PlanItem } from "@/lib/plan";
+import { buildDailyPlan, planLabel, planPictures, totalMinutes, type PlanItem } from "@/lib/plan";
+import { keepOffline } from "@/lib/offline";
 import { greetingOf, insightOf } from "@/lib/coach";
 import { coverageOf, knownIds, nextGoal, percent, studiedIds } from "@/lib/learning";
 import { GOALS } from "@/lib/habits";
@@ -56,6 +57,8 @@ const planIcon = (item: PlanItem): IconName => {
     case "words-review": return "tekrarOk";
     case "mistakes": return "filiz";
     case "contrast": return "ayn";
+    case "anchors": return "resim";
+    case "path": return "cami";
     case "skill": return "pusula";
     case "passage": return "kitap";
     case "step": return item.step.track === "okuma" ? "ses" : item.step.kind === "words" ? "liste" : item.step.kind === "grammar" ? "kalem" : "ayet";
@@ -63,14 +66,18 @@ const planIcon = (item: PlanItem): IconName => {
 };
 
 function Home({ learner, start }: { learner: Learner; start: (next: Active) => void }) {
-  const { tutor, progress, habits, profile, name, today, streak } = learner;
+  const { tutor, progress, habits, profile, anchors, name, today, streak } = learner;
   const [settings, setSettings] = useState(false);
   const [left, setLeft] = useState<Unfinished | null>(null);
   useEffect(() => { const found = readUnfinished(); setLeft(found && !found.stale ? found.lesson : null); }, []);
 
-  const plan = useMemo(() => buildDailyPlan({ state: tutor, progress, habits, profile, today: today || undefined }), [tutor, progress, habits, profile, today]);
+  const plan = useMemo(() => buildDailyPlan({ state: tutor, progress, habits, profile, anchors, today: today || undefined }), [tutor, progress, habits, profile, anchors, today]);
   const insight = useMemo(() => insightOf({ name, state: tutor, progress, habits, profile }), [name, tutor, progress, habits, profile]);
   const finished = !!tutor.lastSessionAt && dayOf(tutor.lastSessionAt) === (today || dayOf());
+  useEffect(() => {
+    const timer = setTimeout(() => keepOffline(planPictures(plan)), 1500);
+    return () => clearTimeout(timer);
+  }, [plan]);
 
   if (!tutor.placementDone) return <Welcome learner={learner} />;
 

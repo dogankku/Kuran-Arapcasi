@@ -2,8 +2,6 @@
 // Uygulama genelinde kullanılan küçük parçalar.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { arabicVoice, playUrls, recitationOf, speakOnDevice, stopAudio, type PlayResult } from "@/lib/audio";
-import { imgSrc } from "@/lib/asset";
-import type { Word } from "@/data/types";
 import Icon from "@/components/Icon";
 
 // ─── Arapça metin ───────────────────────────────────────────────────────────
@@ -118,21 +116,21 @@ export function Empty({ icon = "yildiz8", title, children }: { icon?: Parameters
   );
 }
 
-/** Kelimenin resmi; resmi yoksa kelimenin kendisi süsleme olarak yazılır. */
-export function WordArt({ word, className = "" }: { word: Word; className?: string }) {
-  if (word.art) {
-    return (
-      <div className={`flex items-center justify-center overflow-hidden ${className}`} style={{ background: "#0B1512" }}>
-        <img src={imgSrc(`/art/${word.art}.webp`)} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
-      </div>
-    );
-  }
-  return (
-    <div aria-hidden className={`relative flex items-center justify-center overflow-hidden bg-brand ${className}`}>
-      <div className="mushaf-pattern absolute inset-0" style={{ opacity: .22, maskImage: "none", WebkitMaskImage: "none" }} />
-      <Ar word className="relative text-5xl text-brand-ink">{word.arabic}</Ar>
-    </div>
-  );
+// ─── Çalışma ekranı ─────────────────────────────────────────────────────────
+
+let studying = 0;
+/** Çalışırken üst satır ve ana menü gizlenir; ekranda yalnız ders kalır (globals.css: html[data-ders]). */
+export function useStudyScreen(active = true) {
+  useEffect(() => {
+    if (!active) return;
+    studying += 1;
+    document.documentElement.dataset.ders = "";
+    return () => { studying -= 1; if (!studying) delete document.documentElement.dataset.ders; };
+  }, [active]);
+}
+
+export function LeaveButton({ onClick, label = "Ara ver" }: { onClick: () => void; label?: string }) {
+  return <button type="button" onClick={onClick} aria-label={label} title={label} className="w-11 h-11 -ms-2 shrink-0 rounded-full flex items-center justify-center text-xl text-muted"><Icon name="carpi" /></button>;
 }
 
 // ─── Pencere ────────────────────────────────────────────────────────────────

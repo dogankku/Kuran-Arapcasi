@@ -3,9 +3,10 @@ import type { ProgressMap } from "@/data/types";
 import { SENTENCE_WORDS } from "@/data/generated/sentenceWords";
 import { surahs } from "@/data/surahs";
 import { dueWords, isStudied } from "@/lib/learning";
-import { SKILL_INFO, topConfusions, type Habits, type Profile } from "@/lib/habits";
+import { GROUP_INFO, groupTitle } from "@/lib/anchors";
+import { SKILL_INFO, anchorRates, topConfusions, weakAnchor, type Habits, type Profile } from "@/lib/habits";
 import { canContrast, studiedMistakes } from "@/lib/drills";
-import { confusionLabel, daysAway, holdReason, isReturning, planBudget } from "@/lib/plan";
+import { confusionLabel, daysAway, holdReason, isReturning, planBudget, slippingWords } from "@/lib/plan";
 import { UNDERSTANDING_UNLOCK, lessonById, nextSteps, understandingUnlocked, type TutorState } from "@/lib/tutor";
 
 type Input = { name: string; state: TutorState; progress: ProgressMap; habits: Habits; profile: Profile };
@@ -40,6 +41,8 @@ export function insightOf({ state, progress, habits, profile }: Input): string {
   if (profile.hasty) return "Yanlışlarının çoğunu iki saniyeden kısa sürede vermişsin. Acele etme: önce kelimeyi içinden oku, sonra seç.";
   const pair = topConfusions(habits, 1).filter(canContrast)[0];
   if (pair) return `${confusionLabel(pair)} birbirine karışıyor. Bugün ikisini yan yana çalışacağız.`;
+  const slipping = slippingWords(progress, habits);
+  if (slipping.length >= 2) return `${slipping.slice(0, 2).map(w => w.arabic).join(" ve ")}${slipping.length > 2 ? ` gibi ${slipping.length} kelime` : ""} tekrar tekrar kaçıyor. Bugün hafıza çapalarını tazeleyeceğiz; istersen kendi sahneni kur.`;
   if (profile.finishRate !== null && profile.finishRate < 0.5) return `Son derslerin çoğu yarım kaldı. Bugünkü dersi ${profile.minutes} dakikaya indirdim; kısa ama bitmiş ders daha iyidir.`;
   if (profile.ready && profile.weakest) return `Şu an en çok “${lower(SKILL_INFO[profile.weakest.skill].title)}” konusunda zorlanıyorsun (${percentOf(profile.weakest.accuracy)}). Bugünkü derse bunun için ayrı bir bölüm koydum.`;
   if (!understandingUnlocked(state)) return `“${lessonById[UNDERSTANDING_UNLOCK].title}” dersini bitirince kelime ve gramer dersleri de açılacak.`;
@@ -96,6 +99,16 @@ export function decisionsOf({ state, progress, habits, profile }: Input): Decisi
       text: `${percentOf(profile.focus.accuracy)} ile en geride kalan becerin. Kelime sorularında da bu türe ağırlık veriyorum.`,
     });
   }
+  const weak = weakAnchor(habits);
+  const rates = anchorRates(habits);
+  if (weak) {
+    out.push({
+      title: "Zayıf kalan çapaların var",
+      text: `${groupTitle(weak.group)} hatırladığın kelimelerin ${percentOf(weak.rate)} kadarı kalıyor; ${GROUP_INFO[weak.best.group].how} hatırladıklarında bu ${percentOf(weak.best.rate)}. Çapa tazelerken önce zayıf kalanları seçiyorum.`,
+    });
+  } else if (rates.length >= 2) {
+    out.push({ title: "Hafıza çapaların tutuyor", text: `En iyi ${GROUP_INFO[rates[0].group].how} hatırlıyorsun (${percentOf(rates[0].rate)}).` });
+  }
   const pairs = topConfusions(habits, 3).filter(canContrast);
   if (pairs.length) out.push({ title: "Yan yana çalışılacaklar", text: `${pairs.map(confusionLabel).join(", ")}.` });
   return out;
@@ -133,6 +146,7 @@ export function reportText(input: Input): string {
     ...skills,
     `Öğrenilen kelime: ${Object.values(progress).filter(p => p.known).length}`,
     ...habitFacts(input).map(f => `${f.label}: ${f.value}`),
+    ...anchorRates(input.habits).map(x => `${groupTitle(x.group)} hatırlama: ${percentOf(x.rate)}`),
     weak.length ? `Zorlandıkları: ${weak.join(" · ")}` : "",
   ].filter(Boolean).join("\n");
 }

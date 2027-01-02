@@ -1,8 +1,9 @@
 "use client";
-// Bir kelimenin bütün bilgisi: kartın arka yüzü, sözlük penceresi ve ders anlatımı aynı görünümü kullanır.
+// Bir kelimenin bütün bilgisi: hafıza kartı ve altında örneği, dil notu, akrabaları. Ders anlatımı ve sözlük aynı görünümü kullanır.
 import type { Word, WordProgress } from "@/data/types";
 import { orderedWords, reviewLabel, wordCount, wordStatus } from "@/lib/learning";
-import { Ar, Listen, Rich, WordArt } from "@/components/ui";
+import { Ar, Listen, Rich } from "@/components/ui";
+import { MemoryCard, OwnAnchor } from "@/components/learn/MemoryCard";
 import Icon from "@/components/Icon";
 
 const STATUS = {
@@ -36,33 +37,24 @@ export function WordDetail({ word, progress, onOpen }: {
   const relatives = onOpen ? family(word) : [];
   return (
     <div>
-      <div className="card-soft overflow-hidden">
-        {word.art && <WordArt word={word} className="h-40" />}
-        <div className="px-4 pt-3 pb-4 text-center">
-          <Ar word className="block text-5xl">{word.arabic}</Ar>
-          <div className="text-bronze font-medium">{word.transliteration}</div>
-          <div className="text-2xl font-bold mt-1"><Rich text={word.turkish_meaning} /></div>
-          <div className="flex flex-wrap items-center justify-center gap-2 mt-3">
-            <Listen text={word.arabic} />
-            <span className="tag">{word.part_of_speech}</span>
-            {word.root && <span className="tag">kök <Ar className="!leading-tight text-base">{word.root}</Ar></span>}
-            {wordCount(word.id) > 0 && <span className="tag">Kur&apos;an&apos;da {wordCount(word.id).toLocaleString("tr-TR")} kez</span>}
-          </div>
-          {(word.muzari || word.plural) && (
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mt-3 text-sm text-muted">
-              {word.muzari && <span>geniş zamanı <Ar word className="text-2xl text-ink align-middle ms-1">{word.muzari}</Ar></span>}
-              {word.plural && <span>çoğulu <Ar word className="text-2xl text-ink align-middle ms-1">{word.plural}</Ar></span>}
-            </div>
-          )}
-        </div>
+      <MemoryCard word={word} />
+      <div className="flex flex-wrap items-center justify-center gap-2 mt-3">
+        <span className="tag">{word.part_of_speech}</span>
+        {word.root && <span className="tag">kök <Ar className="!leading-tight text-base">{word.root}</Ar></span>}
+        {wordCount(word.id) > 0 && <span className="tag">Kur&apos;an&apos;da {wordCount(word.id).toLocaleString("tr-TR")} kez</span>}
       </div>
+      {(word.muzari || word.plural) && (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mt-2 text-sm text-muted">
+          {word.muzari && <span>geniş zamanı <Ar word className="text-2xl text-ink align-middle ms-1">{word.muzari}</Ar></span>}
+          {word.plural && <span>çoğulu <Ar word className="text-2xl text-ink align-middle ms-1">{word.plural}</Ar></span>}
+        </div>
+      )}
+      <OwnAnchor word={word} />
 
       {word.warn && (
         <p className="mt-3 rounded-xl px-3.5 py-2.5 text-sm leading-relaxed bg-blush text-brick-dark"><b>Dikkat:</b> <Rich text={word.warn} /></p>
       )}
-      <p className="mt-3 rounded-xl px-3.5 py-2.5 text-sm leading-relaxed bg-honey text-bronze">
-        <Icon name="kandil" /> <Rich text={word.memory_hint} />
-      </p>
+      <p className="mt-3 rounded-xl px-3.5 py-2.5 text-sm leading-relaxed bg-honey text-bronze"><b>Dil notu:</b> <Rich text={word.memory_hint} /></p>
 
       <div className="card-soft px-4 py-3 mt-3">
         <Ar className="block text-2xl">{word.example_arabic}</Ar>

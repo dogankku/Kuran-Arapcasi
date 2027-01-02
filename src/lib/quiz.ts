@@ -1,10 +1,11 @@
 // Kelime soruları: tek doğru cevap kalacak biçimde, aynı türden seçeneklerle.
 import type { Word } from "@/data/types";
 import { EXAMPLE_SPOTS } from "@/data/generated/exampleSpots";
+import { anchorOf, maskScene } from "@/lib/anchors";
 import { orderedWords, wordLevel } from "@/lib/learning";
 import { foldArabic, foldTurkish } from "@/lib/search";
 
-export type QuizMode = "meaning" | "reverse" | "listen" | "root" | "kind" | "cloze" | "read";
+export type QuizMode = "meaning" | "reverse" | "listen" | "root" | "kind" | "cloze" | "read" | "picture" | "anchor";
 
 export type Question = {
   word: Word;
@@ -18,7 +19,7 @@ export type Question = {
   answer: string;
   /** Seçenek → hangi kelimeye ait olduğu */
   owners: Record<string, number>;
-  /** Boşluk doldurmada ayetin Türkçesi ve boş bırakılan kelimenin sırası */
+  /** Boşluk doldurmada ayetin Türkçesi ve boş bırakılan kelimenin sırası; çapa sorularında anlamı gizlenmiş sahne */
   hint?: string;
   blank?: number;
 };
@@ -138,6 +139,7 @@ function readQuestion(word: Word): Question {
 export function buildQuestion(word: Word, mode: QuizMode): Question | null {
   if (mode === "cloze") return clozeQuestion(word);
   if (mode === "read") return readQuestion(word);
+  if (mode === "picture" || mode === "anchor") return anchorQuestion(word, mode);
   if (mode === "root") {
     if (!word.root) return null;
     return {
@@ -153,6 +155,18 @@ export function buildQuestion(word: Word, mode: QuizMode): Question | null {
     };
   }
   return choiceQuestion(word, distractorWords(word, 3), mode);
+}
+
+/** Çapadan kelimeye: kartın resmi ya da anahtar sözü ile anlamı gizlenmiş sahne verilir, Arapçası istenir. */
+function anchorQuestion(word: Word, mode: "picture" | "anchor"): Question {
+  const { key, scene } = anchorOf(word.id);
+  const all = [word, ...distractorWords(word, 3)];
+  return {
+    word, mode, prompt: mode === "picture" ? "Bu resim hangi kelimenin kartında?" : "Bu hafıza çapası hangi kelimenin?",
+    question: mode === "anchor" ? key : "", questionArabic: false, hint: maskScene(scene),
+    options: shuffle(all).map(w => w.arabic), optionsArabic: true, answer: word.arabic,
+    owners: Object.fromEntries(all.map(w => [w.arabic, w.id])),
+  };
 }
 
 /** Anlam, Arapça ya da dinleme sorusu; yanlış seçenekler dışarıdan verilir (karıştırılan kelimeyi yan yana sormak için). */

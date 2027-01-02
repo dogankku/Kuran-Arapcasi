@@ -9,6 +9,7 @@ import { DEFAULT_RECITER, RECITERS, RECITER_STORAGE_KEY, ayahUrl, playUrls, stop
 import { sentenceById, stepOf } from "@/lib/tutor";
 import { sentenceDrills } from "@/lib/drills";
 import { readablePassages } from "@/lib/plan";
+import { walkPath } from "@/lib/habits";
 import { percent } from "@/lib/learning";
 import { readPlace } from "@/lib/quranPlace";
 import type { Learner } from "@/components/app/useLearner";
@@ -18,8 +19,9 @@ import { LEVEL_NAME } from "@/components/app/GrammarSection";
 import { DrillRunner, type DrillResult } from "@/components/learn/Drills";
 import { SentenceBody } from "@/components/learn/Lessons";
 import { PassageView } from "@/components/learn/Passage";
+import { PathWalk } from "@/components/learn/PathWalk";
 import { PASS } from "@/components/learn/Session";
-import { Ar, Bar, Empty, Rich } from "@/components/ui";
+import { Ar, Bar, Empty, LeaveButton, Rich, useStudyScreen } from "@/components/ui";
 import Icon from "@/components/Icon";
 import { BASE_PATH } from "@/lib/asset";
 
@@ -36,7 +38,7 @@ export function QuranSection({ learner, route }: { learner: Learner; route: Rout
       <Tabs base="kuran" active={tab} label="Kur'an bölümleri" items={[{ id: "oku", label: "Oku" }, { id: "anla", label: "Anlama" }, { id: "sureler", label: "Sureler" }, { id: "ayetler", label: "Ayet analizi" }]} />
       {tab === "oku" && <Read progress={learner.progress} />}
       {tab === "anla" && <Readable learner={learner} />}
-      {tab === "sureler" && (route.item ? <SurahView key={route.item} id={Number(route.item)} /> : <SurahList progress={learner.progress} />)}
+      {tab === "sureler" && (route.item ? <SurahView key={route.item} id={Number(route.item)} learner={learner} /> : <SurahList progress={learner.progress} />)}
       {tab === "ayetler" && (route.item ? <Analysis key={route.item} id={Number(route.item)} learner={learner} /> : <AnalysisList learner={learner} />)}
     </>
   );
@@ -114,8 +116,11 @@ function SurahList({ progress }: { progress: ProgressMap }) {
   );
 }
 
-function SurahView({ id }: { id: number }) {
+function SurahView({ id, learner }: { id: number; learner: Learner }) {
   const surah: Surah | undefined = surahs.find(s => s.id === id);
+  const [walk, setWalk] = useState<{ recall: boolean } | null>(null);
+  const path = learner.habits.paths[id];
+  useStudyScreen(!!walk);
   const [reciter, setReciter] = useState(DEFAULT_RECITER);
   const [playing, setPlaying] = useState<number | null>(null);
   const [details, setDetails] = useState(false);
@@ -133,6 +138,19 @@ function SurahView({ id }: { id: number }) {
     stopAudio(); setPlaying(null); setReciter(value);
     try { localStorage.setItem(RECITER_STORAGE_KEY, value); } catch { /* kayıt kapalı */ }
   };
+  if (walk) {
+    const close = () => { setWalk(null); window.scrollTo({ top: 0 }); };
+    return (
+      <article className="session">
+        <div className="flex items-center gap-1 mb-2"><LeaveButton onClick={close} label="Sureye dön" /><h2 className="text-2xl font-bold">{surah.name} hafıza yolu</h2></div>
+        <PathWalk surah={id} recall={walk.recall} onFinish={(slips, stations) => {
+          learner.setHabits(h => walkPath(h, id, slips, stations));
+          learner.answerSkill("ayet", slips.length <= stations / 3);
+          close();
+        }} />
+      </article>
+    );
+  }
   return (
     <article className="card p-4 sm:p-6">
       <a href="#kuran/sureler" className="chip mb-3"><Icon name="geri" /> Sureler</a>
@@ -144,6 +162,14 @@ function SurahView({ id }: { id: number }) {
           <select value={reciter} onChange={event => pick(event.target.value)} className="bg-transparent outline-none min-h-9 text-base">{RECITERS.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
         </label>
         <button type="button" aria-pressed={details} onClick={() => setDetails(v => !v)} className={`chip ${details ? "chip-on" : ""}`}>Dil bilgisi notları</button>
+      </div>
+      <div className="card-soft p-4 mb-4">
+        <h3 className="text-xl font-bold"><Icon name="cami" className="text-leaf" /> Hafıza yolu</h3>
+        <p className="text-soft leading-snug mt-1 mb-3">{path ? "Yolun hazır. Duraklara bakıp ayetleri sırasıyla hatırla." : "Her ayeti hayalindeki bir yolun durağına bırak; yolu yürüyünce ayetler sırasıyla gelir."}</p>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => { setWalk({ recall: !!path }); window.scrollTo({ top: 0 }); }} className="btn btn-primary flex-1 !px-3">{path ? "Yolu yürü" : "Yolu kur"}</button>
+          {path && <button type="button" onClick={() => { setWalk({ recall: false }); window.scrollTo({ top: 0 }); }} className="btn btn-soft !px-3">Duraklara yeniden bak</button>}
+        </div>
       </div>
       <ol className="grid gap-3">
         {surah.verses.map(verse => (
@@ -202,6 +228,7 @@ function Analysis({ id, learner }: { id: number; learner: Learner }) {
   const [phase, setPhase] = useState<"read" | "drill" | "result">("read");
   const [result, setResult] = useState<DrillResult | null>(null);
   const drills = useMemo(() => (sentence ? sentenceDrills(sentence) : []), [sentence]);
+  useStudyScreen(phase === "drill");
   if (!sentence) return <Empty title="Böyle bir analiz yok"><a href="#kuran/ayetler" className="text-leaf underline">Listeye dön</a></Empty>;
   const next = sentenceAnalyses[sentenceAnalyses.indexOf(sentence) + 1];
   const top = () => window.scrollTo({ top: 0 });

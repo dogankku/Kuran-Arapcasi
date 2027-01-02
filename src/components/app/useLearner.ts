@@ -1,5 +1,5 @@
 "use client";
-// Öğrencinin bütün kaydı (kelimeler, seri, hoca, alışkanlıklar) ve ona yazan işlemler tek yerde.
+// Öğrencinin bütün kaydı (kelimeler, seri, hoca, alışkanlıklar, kendi çapaları) ve ona yazan işlemler tek yerde.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Answer } from "@/data/types";
 import { dayOf } from "@/lib/day";
@@ -7,18 +7,22 @@ import { emptyProgress, emptyStreak, isDue, refreshStreak, touchStreak, updatePr
 import { completeStep, emptyTutor, finishSession, recordCorrect, recordMistake, type Step, type TutorState } from "@/lib/tutor";
 import { confusionOf, type Drill } from "@/lib/drills";
 import { emptyHabits, logAnswer, logSession, profileOf, type Habits, type SessionLog, type Skill } from "@/lib/habits";
+import { groupOf } from "@/lib/anchors";
 import { clearUnfinished, readUnfinished } from "@/lib/resume";
 import { WATCHED_KEYS, loadSnapshot, saveSnapshot, type Snapshot } from "@/lib/storage";
 
-const EMPTY: Snapshot = { progress: {}, streak: emptyStreak(), tutor: emptyTutor(), name: "", habits: emptyHabits() };
+const EMPTY: Snapshot = { progress: {}, streak: emptyStreak(), tutor: emptyTutor(), name: "", habits: emptyHabits(), anchors: {} };
 
-/** Cevabın ayrıntısı: ne kadar sürdü, yanlışsa hangi seçenek seçildi */
-export type AnswerInfo = { ms: number; picked: string };
+/** Cevabın ayrıntısı: ne kadar sürdü, yanlışsa hangi seçenek seçildi, hafıza çapasına bakıldı mı */
+export type AnswerInfo = { ms: number; picked: string; cued?: boolean };
 export type Learner = ReturnType<typeof useLearner>;
 
 const memoryOf = (s: Snapshot) => profileOf(s.habits).memory;
-/** Duyduğunu tanıyamamak kelimeyi unutmak değildir: aralık kısalır ama kelime baştan başlamaz. */
-export const wordAnswer = (drill: Drill, correct: boolean): Answer => (correct ? "known" : drill.skill === "dinleme" ? "hard" : "wrong");
+/**
+ * Çapaya bakarak bilinen kelime "zorlandım" sayılır: yakında, çapasız sorulur.
+ * Duyduğunu tanıyamamak da kelimeyi unutmak değildir: aralık kısalır ama kelime baştan başlamaz.
+ */
+export const wordAnswer = (drill: Drill, correct: boolean, cued = false): Answer => (correct ? (cued ? "hard" : "known") : drill.skill === "dinleme" ? "hard" : "wrong");
 
 export function useLearner() {
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY);
@@ -71,21 +75,22 @@ export function useLearner() {
     ...s,
     progress: { ...s.progress, [id]: updateProgress(s.progress[id] ?? emptyProgress(), answer, new Date(), memoryOf(s)) },
     streak: touchStreak(s.streak),
-    habits: logAnswer(s.habits, { skill: "anlam", correct: answer !== "wrong", ms, recall: isDue(s.progress[id]) }),
+    habits: logAnswer(s.habits, { skill: "anlam", correct: answer !== "wrong", ms, recall: isDue(s.progress[id]), anchor: groupOf(id, s.anchors) }),
   })), []);
 
   /** Alıştırma cevabı: eksik listesi, kelime takvimi, seri ve alışkanlık kaydı birlikte güncellenir. */
   const answerDrill = useCallback((drill: Drill, correct: boolean, info: AnswerInfo, step?: Step) => setSnapshot(s => ({
     ...s,
-    tutor: correct ? recordCorrect(s.tutor, drill.mistakeKey) : recordMistake(s.tutor, drill.mistakeKey, drill.mistakeLabel, step?.id),
+    // Eşleştirme tek bir konuya ait değildir: eksik listesine yazılmaz
+    tutor: !drill.mistakeKey ? s.tutor : correct ? recordCorrect(s.tutor, drill.mistakeKey) : recordMistake(s.tutor, drill.mistakeKey, drill.mistakeLabel, step?.id),
     progress: drill.wordId
-      ? { ...s.progress, [drill.wordId]: updateProgress(s.progress[drill.wordId] ?? emptyProgress(), wordAnswer(drill, correct), new Date(), memoryOf(s)) }
+      ? { ...s.progress, [drill.wordId]: updateProgress(s.progress[drill.wordId] ?? emptyProgress(), wordAnswer(drill, correct, info.cued), new Date(), memoryOf(s)) }
       : s.progress,
     streak: touchStreak(s.streak),
     habits: logAnswer(s.habits, {
       // "Bilmiyorum" demek acele sayılmaz
       skill: drill.skill, correct, ms: info.picked ? info.ms : Math.max(3000, info.ms),
-      recall: !!drill.wordId && isDue(s.progress[drill.wordId]),
+      recall: !!drill.wordId && isDue(s.progress[drill.wordId]), anchor: drill.wordId ? groupOf(drill.wordId, s.anchors) : undefined,
       confusion: confusionOf(drill, correct, info.picked, s.habits),
     }),
   })), []);
@@ -104,6 +109,12 @@ export function useLearner() {
     tutor: log.finished && daily ? finishSession(s.tutor) : s.tutor,
     habits: logSession(s.habits, log),
   })), []);
+  /** Öğrencinin kendi çapası; boş metin hazır çapaya döndürür. */
+  const setAnchor = useCallback((id: number, text: string) => setSnapshot(s => {
+    const anchors = { ...s.anchors };
+    if (text) anchors[id] = text; else delete anchors[id];
+    return { ...s, anchors };
+  }), []);
   const setName = useCallback((name: string) => setSnapshot(s => ({ ...s, name: name.slice(0, 40) })), []);
   const replace = useCallback((next: Snapshot) => setSnapshot(next), []);
 
@@ -111,6 +122,6 @@ export function useLearner() {
 
   return useMemo(() => ({
     ...snapshot, snapshot, profile, ready, today, saveFailed,
-    answerWord, answerDrill, answerSkill, setTutor, setHabits, stepDone, sessionEnd, setName, replace,
-  }), [snapshot, profile, ready, today, saveFailed, answerWord, answerDrill, answerSkill, setTutor, setHabits, stepDone, sessionEnd, setName, replace]);
+    answerWord, answerDrill, answerSkill, setTutor, setHabits, stepDone, sessionEnd, setAnchor, setName, replace,
+  }), [snapshot, profile, ready, today, saveFailed, answerWord, answerDrill, answerSkill, setTutor, setHabits, stepDone, sessionEnd, setAnchor, setName, replace]);
 }

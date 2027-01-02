@@ -13,7 +13,7 @@ export function Tabs({ base, active, items, label }: {
     if (box && chosen) box.scrollTo({ left: chosen.offsetLeft - (box.clientWidth - chosen.offsetWidth) / 2 });
   }, [active]);
   return (
-    <nav ref={list} aria-label={label} className="no-scrollbar relative flex gap-1.5 overflow-x-auto mb-4 -mx-3 px-3 sm:mx-0 sm:px-0 md:justify-center">
+    <nav ref={list} aria-label={label} className="tabs no-scrollbar relative flex gap-1.5 overflow-x-auto mb-4 -mx-3 px-3 sm:mx-0 sm:px-0 md:justify-center">
       {items.map(item => (
         <a key={item.id} href={`#${base}/${item.id}`} aria-current={active === item.id ? "page" : undefined} className={`chip min-h-11 ${active === item.id ? "chip-on" : ""}`}>
           {item.label}{!!item.count && <span className={`tabular-nums ${active === item.id ? "" : "text-brick-dark font-semibold"}`}>{item.count}</span>}

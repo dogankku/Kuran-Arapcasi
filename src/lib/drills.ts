@@ -21,8 +21,15 @@ export type Drill = {
   id: string;
   /** Hangi beceriyi ölçtüğü: öğrenci takibi buna göre tutulur */
   skill: Skill;
-  /** "diz": kelimeler ayetteki sırasıyla dizilir; cevap, boşlukla birleştirilmiş hâlidir */
-  kind?: "diz";
+  /**
+   * "diz": kelimeler ayetteki sırasıyla dizilir; cevap, boşlukla birleştirilmiş hâlidir.
+   * "esle": kart resimleri kelimeleriyle eşleştirilir; tek bir kelimeye ait olmadığı için eksik listesine yazılmaz.
+   */
+  kind?: "diz" | "esle";
+  /** Eşleştirilecek kelimeler */
+  pairs?: number[];
+  /** Kelimenin hafıza çapasından sorulan soru: kartın resmi ya da anahtar sözü gösterilir */
+  cue?: "resim" | "soz";
   prompt: string;
   /** Büyük gösterilecek metin */
   text?: string;
@@ -196,19 +203,23 @@ const wordOrderDrill = (w: Word): Drill | null => orderDrill({
 
 // ─── Kelimeler ──────────────────────────────────────────────────────────────
 
-const MODE_SKILL: Record<QuizMode, Skill> = { meaning: "anlam", reverse: "hatirlama", cloze: "hatirlama", listen: "dinleme", root: "gramer", kind: "gramer", read: "okuma" };
+const MODE_SKILL: Record<QuizMode, Skill> = {
+  meaning: "anlam", reverse: "hatirlama", cloze: "hatirlama", picture: "hatirlama", anchor: "hatirlama", listen: "dinleme", root: "gramer", kind: "gramer", read: "okuma",
+};
+/** Cevaptan önce kelimenin sesi çalınırsa cevap ele verilmiş olur */
+const SILENT: QuizMode[] = ["reverse", "picture", "anchor", "kind", "root", "read"];
 
 function toDrill(word: Word, q: Question, prefix: string): Drill {
   const recorded = recitationOf(word.arabic) ?? undefined;
-  const silent = q.mode === "reverse" || q.mode === "kind" || q.mode === "root" || q.mode === "read";
+  const silent = SILENT.includes(q.mode);
   return {
     id: `${prefix}:${q.mode}:${word.id}`, skill: MODE_SKILL[q.mode], prompt: q.prompt,
-    text: q.question || undefined, textArabic: q.questionArabic, hint: q.hint, blank: q.blank,
+    text: q.question || undefined, textArabic: q.questionArabic, hint: q.hint, blank: q.blank, cue: q.mode === "picture" ? "resim" : q.mode === "anchor" ? "soz" : undefined,
     audio: silent || q.mode === "cloze" ? undefined : recorded,
     after: q.mode === "cloze" ? recitationOf(word.example_arabic) ?? recorded : silent ? recorded : undefined,
     options: q.options, optionsArabic: q.optionsArabic, answer: q.answer,
     owners: Object.fromEntries(Object.entries(q.owners).map(([option, id]) => [option, String(id)])),
-    explain: `${word.transliteration} = ${word.turkish_meaning}. ${word.memory_hint}`, explainArabic: word.arabic,
+    explain: `${word.transliteration} = ${word.turkish_meaning}.`, explainArabic: word.arabic,
     // Okunuş sorusu kelimenin anlamını ölçmez: kelimenin tekrar takvimine yazılmaz
     ...(q.mode === "read" ? { mistakeKey: `okunus:${word.id}`, mistakeLabel: `Okunuşu: ${word.arabic} (${word.transliteration})` }
       : { mistakeKey: `word:${word.id}`, mistakeLabel: `${word.arabic} — ${word.turkish_meaning}`, wordId: word.id }),
@@ -224,10 +235,13 @@ export function wordDrill(word: Word, mode: QuizMode, prefix: string): Drill | n
 /** Beceri → soru ağırlığı: zayıf beceriden daha çok, güçlü olandan daha az sorulur. */
 export type Weights = Partial<Record<Skill, number>>;
 
-/** Kelime ne kadar yerleştiyse soru o kadar zorlaşır: önce tanıma, sonra hatırlama ve ayette kullanma. */
+/**
+ * Kelime ne kadar yerleştiyse soru o kadar zorlaşır: önce tanıma ve çapadan hatırlama, sonra çapasız hatırlama ve ayette kullanma.
+ * Çapa iskeledir; kelime oturunca sorulardan çekilir.
+ */
 function pickMode(repetitions: number, weights: Weights): QuizMode[] {
-  const base: [QuizMode, number][] = repetitions <= 1 ? [["meaning", 3], ["listen", 1], ["reverse", 1]]
-    : repetitions <= 3 ? [["meaning", 1.2], ["reverse", 2], ["listen", 1.5], ["cloze", 1.5]]
+  const base: [QuizMode, number][] = repetitions <= 1 ? [["meaning", 3], ["picture", 1.2], ["anchor", 1], ["listen", 1], ["reverse", 1]]
+    : repetitions <= 3 ? [["meaning", 1.2], ["reverse", 2], ["listen", 1.5], ["cloze", 1.5], ["anchor", 0.5]]
     : [["meaning", 0.5], ["reverse", 2], ["listen", 1.5], ["cloze", 2.5]];
   // Ağırlıklı rastgele sıralama: ilk uygun tür kullanılır
   return base.map(([mode, w]) => ({ mode, key: Math.random() ** (1 / (w * (weights[MODE_SKILL[mode]] ?? 1))) })).sort((a, b) => b.key - a.key).map(x => x.mode);
@@ -240,18 +254,34 @@ function adaptiveDrill(word: Word, repetitions: number, weights: Weights, prefix
   return wordDrill(word, "meaning", prefix);
 }
 
-/** Yeni ders: her kelime önce anlamıyla, sonra başka bir yoldan sorulur; sonda kelimelerden biriyle bir ayet dizilir. */
+/** Kartların resimlerini kelimelerle eşleştirme; en çok beşerli öbekler hâlinde. */
+export function matchDrills(list: Word[], prefix: string): Drill[] {
+  const mixed = shuffle(list);
+  const boards = Math.ceil(mixed.length / 5);
+  const size = Math.ceil(mixed.length / boards);
+  return Array.from({ length: boards }, (_, i) => mixed.slice(i * size, (i + 1) * size)).filter(part => part.length >= 3).map((part): Drill => ({
+    id: `${prefix}:esle:${part.map(w => w.id).join("-")}`, skill: "hatirlama", kind: "esle", pairs: part.map(w => w.id),
+    prompt: "Her resmi kelimesiyle eşleştir", options: [], answer: "eşleşti", mistakeKey: "", mistakeLabel: "",
+  }));
+}
+
+/** Yeni ders: önce resim–kelime eşleştirme, sonra her kelime anlamıyla ve başka bir yoldan; sonda kelimelerden biriyle bir ayet dizilir. */
 export function newWordDrills(list: Word[], weights: Weights = {}): Drill[] {
-  const first = shuffle(list).map(w => wordDrill(w, "meaning", "yeni"));
-  const turn: QuizMode[] = ["reverse", "listen", "cloze"];
+  const first = [...matchDrills(list, "yeni"), ...shuffle(list).map(w => wordDrill(w, "meaning", "yeni"))];
+  const turn: QuizMode[] = ["reverse", "listen", "cloze", "anchor"];
   const strong = (Object.entries(weights) as [Skill, number][]).filter(([, w]) => w > 1).map(([s]) => s);
   const order = [...turn].sort((a, b) => Number(strong.includes(MODE_SKILL[b])) - Number(strong.includes(MODE_SKILL[a])));
   const second = shuffle(list).map((w, i) => {
-    const wanted = strong.length && i % 2 === 0 ? order[0] : turn[i % 3];
+    const wanted = strong.length && i % 2 === 0 ? order[0] : turn[i % turn.length];
     return wordDrill(w, wanted, "yeni") ?? wordDrill(w, "reverse", "yeni");
   });
   const sentence = shuffle(list).map(wordOrderDrill).find(Boolean) ?? null;
   return [...first, ...second, sentence].filter((d): d is Drill => !!d);
+}
+
+/** Çapası tazelenen kelimeler: önce resminden, sonra anlamından, sonra çapasız hatırlama */
+export function anchorDrills(list: Word[]): Drill[] {
+  return (["picture", "meaning", "reverse"] as const).flatMap(mode => shuffle(list).map(w => wordDrill(w, mode, "capa"))).filter((d): d is Drill => !!d);
 }
 
 /** Tekrar: her kelime bir kez; soru türü kelimenin yerine ve öğrencinin zayıf becerisine göre seçilir. */
@@ -444,12 +474,12 @@ export function studiedMistakes(state: TutorState): Mistake[] {
     .sort((a, b) => b.count - a.count || b.last.localeCompare(a.last));
 }
 
-/** Yanlış yapılan soru birkaç soru sonra, mümkünse başka bir yoldan yeniden sorulur. */
-export function retryOf(drill: Drill): Drill {
+/** Yanlış yapılan soru birkaç soru sonra başka bir yoldan yeniden sorulur; kelimede ikinci deneme çapadan, üçüncüsü çapasızdır. */
+export function retryOf(drill: Drill, attempt = 1): Drill {
   const again = (d: Drill): Drill => ({ ...d, id: `${d.id}:yine${Math.random().toString(36).slice(2, 6)}` });
   if (drill.wordId) {
     const word = wordById.get(drill.wordId)!;
-    const other = wordDrill(word, drill.skill === "anlam" ? "reverse" : "meaning", "yine");
+    const other = wordDrill(word, attempt === 1 && !drill.cue ? "picture" : drill.skill === "anlam" ? "reverse" : "meaning", "yine");
     if (other) return again(other);
   }
   const [type, char] = drill.mistakeKey.split(":");

@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import type { GrammarTopic, SentenceAnalysis, Word } from "@/data/types";
 import type { ReadingItem, ReadingLesson } from "@/data/readingTypes";
+import { LESSON_CODES, LETTER_SHAPES } from "@/data/codes";
 import { grammarById, lessonById, letterByChar, sentenceById, type Step } from "@/lib/tutor";
 import { sentenceAudio } from "@/lib/drills";
 import { autoSound, ayahUrl, playUrls, recitationOf, stopAudio, wordUrl } from "@/lib/audio";
 import { wordById } from "@/lib/learning";
 import { Ar, Bar, Listen, Rich } from "@/components/ui";
+import { MemoryCard } from "@/components/learn/MemoryCard";
 import { WordDetail } from "@/components/learn/WordDetail";
 import { TracePad } from "@/components/learn/TracePad";
 import type { Recited } from "@/components/learn/ReciteLesson";
@@ -18,7 +20,7 @@ import Icon from "@/components/Icon";
 const ReciteLesson = dynamic(() => import("@/components/learn/ReciteLesson"), { ssr: false });
 
 /** Tanıtılan harf ya da kelime ekrana gelince sesi kendiliğinden çalınır (ses kapalı değilse). */
-function useIntroSound(urls: readonly string[] | null | undefined, key: string | number) {
+export function useIntroSound(urls: readonly string[] | null | undefined, key: string | number) {
   useEffect(() => {
     if (urls?.length && autoSound()) playUrls(urls);
     return stopAudio;
@@ -34,6 +36,11 @@ export function Coach({ children }: { children: React.ReactNode }) {
       <div className="card-soft !rounded-tl-sm px-4 py-3 leading-relaxed flex-1 min-w-0">{children}</div>
     </div>
   );
+}
+
+/** Kuralı ya da biçimi akılda tutan kısa söz */
+function MemoryCode({ text, title = "Hafıza kodu" }: { text: string; title?: string }) {
+  return <p className="rounded-xl px-3.5 py-2.5 leading-relaxed bg-honey text-bronze"><Icon name="kandil" /> <b>{title}:</b> <Rich text={text} /></p>;
 }
 
 // ─── Okuma dersleri ─────────────────────────────────────────────────────────
@@ -64,6 +71,7 @@ export function LetterCard({ char }: { char: string }) {
           <p className="text-soft leading-relaxed">{letter.tip}</p>
         </div>
       </div>
+      <p className="mt-2 rounded-xl px-3 py-2 text-sm leading-snug bg-honey text-bronze"><Icon name="kandil" /> <b>Şekli:</b> {LETTER_SHAPES[char]}</p>
       {char !== "ء" && (
         <div className="mt-2 flex items-center gap-3 text-sm text-muted">
           <span>Başta · ortada · sonda</span>
@@ -111,7 +119,7 @@ function LettersIntro({ lesson, onStart }: { lesson: ReadingLesson; onStart: () 
 }
 
 /** Tek tek tanıtılan harf ve kelimelerin altındaki gezinme düğmeleri */
-function StepFoot({ index, last, next, onBack, onNext }: { index: number; last: boolean; next: string; onBack: () => void; onNext: () => void }) {
+export function StepFoot({ index, last, next, onBack, onNext }: { index: number; last: boolean; next: string; onBack: () => void; onNext: () => void }) {
   return (
     <div className="sticky-foot mt-4">
       <div className="card p-2.5 shadow-lg flex gap-2">
@@ -129,6 +137,7 @@ export function ReadingBody({ lesson, onRecite }: { lesson: ReadingLesson; onRec
   return (
     <div>
       <Coach><Rich text={lesson.explain} /></Coach>
+      {LESSON_CODES[lesson.id] && <div className="mt-3"><MemoryCode text={LESSON_CODES[lesson.id]} /></div>}
       {lesson.letters && <ul className="grid sm:grid-cols-2 gap-3 mt-4">{lesson.letters.map(char => <LetterCard key={char} char={char} />)}</ul>}
       {lesson.items && <ul className="grid gap-2 mt-4">{lesson.items.map((item, i) => <ItemRow key={i} item={item} />)}</ul>}
       {lesson.items?.some(item => !item.audio && !recitationOf(item.ar)) && <p className="text-muted text-sm mt-2">Kesik çizgili düğmeler cihazın sesiyle okur: tek hecelerin hafız kaydı yoktur.</p>}
@@ -168,11 +177,29 @@ export function ReadingBody({ lesson, onRecite }: { lesson: ReadingLesson; onRec
 
 // ─── Kelime dersi: her kelime tek tek tanıtılır ─────────────────────────────
 
-function WordsIntro({ words, onStart }: { words: Word[]; onStart: () => void }) {
+/** İlk kelime dersinin girişi: hafıza çapası nasıl kullanılır? */
+function AnchorMethod({ onNext }: { onNext: () => void }) {
+  return (
+    <div>
+      <Coach>Kelimeleri ezberleyerek değil, <b>çapayla</b> öğreneceğiz. Her kartta tanıdık bir söz ve kısa bir sahne var. Örneğin:</Coach>
+      <div className="mt-3"><MemoryCard word={wordById.get(4)!} /></div>
+      <ol className="grid gap-2 mt-4 leading-snug">
+        {["Kelimeyi duy, çapasını bul: kâle, kale.", "Gözünü kapat, sahneyi beş saniye canlandır.", "Kelimeyi bir daha görünce önce kale gelir, sonra anlamı: dedi."].map((text, i) => (
+          <li key={i} className="flex items-start gap-3"><span className="w-8 h-8 shrink-0 rounded-full bg-mint text-leaf-dark font-bold flex items-center justify-center">{i + 1}</span><span className="pt-1">{text}</span></li>
+        ))}
+      </ol>
+      <div className="sticky-foot mt-4"><button type="button" onClick={onNext} className="btn btn-primary btn-big w-full shadow-lg">Anladım, kelimelere geç <Icon name="ileri" /></button></div>
+    </div>
+  );
+}
+
+function WordsIntro({ words, explain, onStart }: { words: Word[]; /** İlk derste çapanın nasıl kullanılacağı da anlatılır */ explain: boolean; onStart: () => void }) {
+  const [method, setMethod] = useState(explain);
   const [index, setIndex] = useState(0);
   const last = index === words.length - 1;
-  useIntroSound(recitationOf(words[index].arabic), index);
+  useIntroSound(method ? null : recitationOf(words[index].arabic), method ? "giriş" : index);
   const show = (next: number) => { setIndex(next); window.scrollTo({ top: 0 }); };
+  if (method) return <AnchorMethod onNext={() => { setMethod(false); window.scrollTo({ top: 0 }); }} />;
   return (
     <div>
       <div className="flex items-center gap-3 mb-3">
@@ -218,7 +245,7 @@ export function GrammarBody({ topic }: { topic: GrammarTopic }) {
         </div>
       )}
       {topic.pitfall && <p className="rounded-xl px-3.5 py-2.5 text-sm leading-relaxed bg-blush text-brick-dark"><b>Sık hata:</b> <Rich text={topic.pitfall} /></p>}
-      <p className="rounded-xl px-3.5 py-2.5 text-sm leading-relaxed bg-honey text-bronze"><Icon name="kandil" /> <Rich text={topic.memory_hint} /></p>
+      <MemoryCode text={topic.memory_hint} title="Hafıza çapası" />
     </div>
   );
 }
@@ -255,16 +282,18 @@ export function SentenceBody({ sentence }: { sentence: SentenceAnalysis }) {
 
 // ─── Adım anlatımı (hoca akışı) ─────────────────────────────────────────────
 
-export function LessonIntro({ step, wordIds = step.wordIds, onStart, onRecite }: {
+export function LessonIntro({ step, wordIds = step.wordIds, explain = false, onStart, onRecite }: {
   step: Step;
   /** Dersin bugün çalışılacak kelimeleri */
   wordIds?: number[];
+  /** Öğrenci kelimelere yeni başladıysa çapa yöntemi de anlatılır */
+  explain?: boolean;
   onStart: () => void;
   onRecite?: ReciteResult;
 }) {
   if (step.kind === "words") {
     const list = (wordIds ?? []).map(id => wordById.get(id)).filter((w): w is Word => !!w);
-    return <WordsIntro words={list} onStart={onStart} />;
+    return <WordsIntro words={list} explain={explain} onStart={onStart} />;
   }
   if (step.kind === "reading" && lessonById[step.lessonId!].letters) return <LettersIntro lesson={lessonById[step.lessonId!]} onStart={onStart} />;
   return (

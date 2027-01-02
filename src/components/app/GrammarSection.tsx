@@ -12,7 +12,7 @@ import { Tabs } from "@/components/app/Tabs";
 import { DrillRunner, type DrillResult } from "@/components/learn/Drills";
 import { GrammarBody } from "@/components/learn/Lessons";
 import { PASS } from "@/components/learn/Session";
-import { Ar, Empty, Listen, Rich } from "@/components/ui";
+import { Ar, Empty, Listen, Rich, useStudyScreen } from "@/components/ui";
 import Icon from "@/components/Icon";
 
 export const LEVEL_NAME: Record<Level, string> = { 1: "Temel", 2: "Orta", 3: "İleri" };
@@ -68,6 +68,7 @@ function Topic({ id, learner }: { id: number; learner: Learner }) {
   const [round, setRound] = useState(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const drills = useMemo(() => (topic ? grammarDrills(topic) : []), [topic, round]);
+  useStudyScreen(phase === "drill");
   if (!topic) return <Empty title="Böyle bir konu yok"><a href="#gramer/konular" className="text-leaf underline">Konulara dön</a></Empty>;
   const at = grammarTopics.indexOf(topic);
   const next: GrammarTopic | undefined = grammarTopics[at + 1];

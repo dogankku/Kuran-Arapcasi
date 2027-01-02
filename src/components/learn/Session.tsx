@@ -1,39 +1,45 @@
 "use client";
 // Bir ders: hocanın planındaki bölümler art arda. Ekranda yalnız ders kalır; "ara ver" denirse aynı gün kaldığı bölümden sürer.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Learner } from "@/components/app/useLearner";
-import { dueWords, isDue, isStudied, wordById } from "@/lib/learning";
+import type { Word } from "@/data/types";
+import type { AnswerInfo, Learner } from "@/components/app/useLearner";
+import { dueWords, isDue, isStudied, studiedIds, wordById } from "@/lib/learning";
 import { addDays, dayOf } from "@/lib/day";
-import { contrastDrills, drillsForMistakes, reviewDrills, skillDrills, stepDrills, type Drill } from "@/lib/drills";
+import { anchorDrills, contrastDrills, drillsForMistakes, reviewDrills, skillDrills, stepDrills, type Drill } from "@/lib/drills";
 import { baseMinutes, planLabel, skillWeights, totalMinutes, type PlanItem } from "@/lib/plan";
 import { afterSession } from "@/lib/coach";
-import { addConfusion } from "@/lib/habits";
+import { addConfusion, walkPath } from "@/lib/habits";
 import { recordMistake, type Step } from "@/lib/tutor";
 import { clearUnfinished, saveUnfinished, type Totals, type Unfinished } from "@/lib/resume";
 import { DrillRunner, type DrillResult } from "@/components/learn/Drills";
 import { Coach, LessonIntro, type ReciteResult } from "@/components/learn/Lessons";
 import { Contrast } from "@/components/learn/Remedy";
+import { AnchorRepair } from "@/components/learn/AnchorRepair";
 import { PassageView } from "@/components/learn/Passage";
-import { Rich } from "@/components/ui";
+import { PathWalk } from "@/components/learn/PathWalk";
+import { Story } from "@/components/learn/Story";
+import { LeaveButton, Rich, useStudyScreen } from "@/components/ui";
 import Icon from "@/components/Icon";
 
 /** Bir dersin tamamlanmış sayılması için gereken doğru oranı */
 export const PASS = 0.6;
 
-type Phase = "intro" | "drills" | "result" | "end";
-/** Tekrar günü gelen ders anlatımla değil soruyla açılır: önce hatırlamaya çalışmak öğretir, takılan anlatıma döner. */
-const openingPhase = (item: PlanItem): Phase => ((item.type === "step" && !item.isReview) || item.type === "contrast" || item.type === "passage" ? "intro" : "drills");
+type Phase = "intro" | "drills" | "story" | "result" | "end";
+/** Anlatımla açılan bölümler; tekrar günü gelen ders soruyla açılır: önce hatırlamaya çalışmak öğretir, takılan anlatıma döner. */
+const openingPhase = (item: PlanItem): Phase => (item.type === "step" ? (item.isReview ? "drills" : "intro") : ["contrast", "passage", "anchors", "path"].includes(item.type) ? "intro" : "drills");
+const wordsOf = (ids: number[]): Word[] => ids.map(id => wordById.get(id)).filter((w): w is Word => !!w);
 
 function makeDrills(item: PlanItem, { tutor, progress, profile }: Learner): Drill[] {
   const weights = skillWeights(profile);
   switch (item.type) {
     case "step": return stepDrills(item.step, item.wordIds, weights);
     // Ara verilip dönüldüyse bugün cevaplanmış kelimeler bir daha sorulmaz
-    case "words-review": return reviewDrills(item.wordIds.filter(id => isDue(progress[id]) && wordById.has(id)).map(id => wordById.get(id)!), progress, weights, item.gentle);
+    case "words-review": return reviewDrills(wordsOf(item.wordIds.filter(id => isDue(progress[id]))), progress, weights, item.gentle);
+    case "anchors": return anchorDrills(wordsOf(item.wordIds));
     case "mistakes": return drillsForMistakes(item.keys);
     case "contrast": return contrastDrills(item.pairs);
     case "skill": return skillDrills(item.skill, tutor, progress);
-    case "passage": return [];
+    case "path": case "passage": return [];
   }
 }
 
@@ -76,19 +82,18 @@ export function Session({ items, learner, resume, daily = false, onExit }: {
   // "round" değişince aynı bölümün soruları yeniden üretilir
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const drills = useMemo(() => makeDrills(item, latest.current), [item, round]);
+  // Çapa yöntemi yalnız ilk kelime dersinde anlatılır
+  const [firstWords] = useState(() => studiedIds(learner.progress).length === 0);
   const weak = useMemo(() => new Set(learner.profile.skills.filter(s => s.level === "zayif").map(s => s.skill)), [learner.profile]);
   const canTrim = useCallback((d: Drill) => !weak.has(d.skill), [weak]);
 
-  useEffect(() => {
-    document.documentElement.dataset.ders = "";
-    return () => { delete document.documentElement.dataset.ders; };
-  }, []);
+  useStudyScreen();
 
   // Yarım kalma kaydı: her bölümde ve sayfa arka plana geçince yenilenir
   const persist = useCallback(() => {
     if (!daily || phase === "end") return;
     saveUnfinished({
-      day: dayOf(), items, at: phase === "result" ? Math.min(at + 1, items.length - 1) : at, startedAt: startedAt.current,
+      day: dayOf(), items, at: phase === "result" || phase === "story" ? Math.min(at + 1, items.length - 1) : at, startedAt: startedAt.current,
       minutes: Math.round(minutes.current * 10) / 10, planned: planned.current, base: base.current, totals,
     });
   }, [daily, phase, items, at, totals, minutes]);
@@ -115,7 +120,7 @@ export function Session({ items, learner, resume, daily = false, onExit }: {
     top();
   };
   const leave = () => {
-    if (phase === "result" && at + 1 >= items.length) { finish(); return; }
+    if ((phase === "result" || phase === "story") && lastItem) { finish(); return; }
     persist();
     if (!daily && minutes.current >= 1) log();
     onExit();
@@ -127,20 +132,21 @@ export function Session({ items, learner, resume, daily = false, onExit }: {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, drills]);
 
-  const answer = (drill: Drill, correct: boolean, info: { ms: number; picked: string }) =>
-    learner.answerDrill(drill, correct, info, item.type === "step" ? item.step : undefined);
+  const answer = (drill: Drill, correct: boolean, info: AnswerInfo) => learner.answerDrill(drill, correct, info, item.type === "step" ? item.step : undefined);
+  const lastItem = at + 1 >= items.length;
 
   const done = (r: DrillResult) => {
     const score = r.total ? r.correct / r.total : 1;
     const passed = score >= PASS;
-    if (item.type === "step" && passed) {
-      // Bölünmüş kelime dersi, son parçası da çalışılınca tamamlanır
-      const open = item.step.kind === "words" ? item.step.wordIds!.filter(id => !isStudied(latest.current.progress[id])) : [];
-      if (!open.length) learner.stepDone(item.step, score, !!item.isReview);
-    }
+    // Bölünmüş kelime dersi, son parçası da çalışılınca tamamlanır
+    const whole = item.type === "step" && passed && (item.step.kind !== "words" || item.step.wordIds!.every(id => isStudied(latest.current.progress[id])));
+    if (whole) learner.stepDone(item.step, score, !!item.isReview);
+    if (item.type === "anchors") learner.setHabits(h => ({ ...h, refreshed: { ...h.refreshed, ...Object.fromEntries(item.wordIds.map(id => [id, dayOf()])) } }));
     setTotals(t => ({ correct: t.correct + r.correct, total: t.total + r.total, wrong: [...t.wrong, ...r.wrong.map(d => ({ key: d.mistakeKey, label: d.mistakeLabel }))] }));
     setResult(r);
-    if (at + 1 >= items.length && (passed || item.type !== "step")) finish();
+    // Biten kelime dersi hikâyesiyle kapanır: kelimeler ilk kez cümle içinde, yan yana okunur
+    if (whole && item.step.kind === "words" && !item.isReview) { setPhase("story"); top(); }
+    else if (lastItem && (passed || item.type !== "step")) finish();
     else { setPhase("result"); top(); }
   };
 
@@ -194,17 +200,25 @@ export function Session({ items, learner, resume, daily = false, onExit }: {
   return (
     <div className="session">
       <div className="flex items-center gap-2 mb-3">
-        <button type="button" onClick={leave} aria-label="Ara ver" title="Ara ver" className="w-11 h-11 -ms-2 shrink-0 rounded-full flex items-center justify-center text-xl text-muted"><Icon name="carpi" /></button>
+        <LeaveButton onClick={leave} />
         <div className="flex-1 flex gap-1" role="img" aria-label={`Bölüm ${at + 1}/${items.length}`}>
-          {items.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < at || (i === at && phase === "result") ? "bg-leaf" : i === at ? "bg-gold" : "bg-track"}`} />)}
+          {items.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < at || (i === at && phase !== "intro") ? "bg-leaf" : i === at ? "bg-gold" : "bg-track"}`} />)}
         </div>
       </div>
       {phase === "intro" && (
         <>
           <h2 className="text-2xl font-bold leading-tight mb-1"><Rich text={label} /></h2>
-          {item.why && <p className="text-muted mb-3 leading-snug"><Rich text={item.why} /></p>}
+          {item.why && item.type !== "anchors" && item.type !== "path" && <p className="text-muted mb-3 leading-snug"><Rich text={item.why} /></p>}
           <div className="mt-3">
-            {item.type === "step" && <LessonIntro step={item.step} wordIds={item.wordIds} onRecite={onRecite} onStart={() => { top(); setPhase("drills"); }} />}
+            {item.type === "step" && <LessonIntro step={item.step} wordIds={item.wordIds} explain={firstWords} onRecite={onRecite} onStart={() => { top(); setPhase("drills"); }} />}
+            {item.type === "anchors" && <AnchorRepair words={wordsOf(item.wordIds)} progress={learner.progress} onStart={() => { top(); setPhase("drills"); }} />}
+            {item.type === "path" && (
+              <PathWalk surah={item.surah} recall={item.recall} onFinish={(slips, stations) => {
+                learner.setHabits(h => walkPath(h, item.surah, slips, stations));
+                learner.answerSkill("ayet", slips.length <= stations / 3);
+                nextItem();
+              }} />
+            )}
             {item.type === "contrast" && (
               <>
                 <div className="grid gap-5">{item.pairs.map(pair => <Contrast key={`${pair.a}|${pair.b}`} pair={pair} />)}</div>
@@ -219,6 +233,12 @@ export function Session({ items, learner, resume, daily = false, onExit }: {
               }} />
             )}
           </div>
+        </>
+      )}
+      {phase === "story" && item.type === "step" && (
+        <>
+          <h2 className="text-2xl font-bold leading-tight mb-1">Dersin hikâyesi</h2>
+          <Story lesson={Number(item.step.id.slice(2))} onDone={() => { if (lastItem) finish(); else { setPhase("result"); top(); } }} />
         </>
       )}
       {phase === "result" && result && (

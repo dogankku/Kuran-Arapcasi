@@ -8,6 +8,7 @@ import { wordById } from "@/lib/learning";
 import { ayahUrl, wordUrl } from "@/lib/audio";
 import { Ar, Listen, Rich } from "@/components/ui";
 import { ItemRow, LetterCard, SentenceBody } from "@/components/learn/Lessons";
+import { AnchorLine } from "@/components/learn/MemoryCard";
 import { WordDetail } from "@/components/learn/WordDetail";
 
 type Pair = Pick<Confusion, "kind" | "a" | "b">;
@@ -17,14 +18,15 @@ export function Contrast({ pair }: { pair: Pair }) {
   if (pair.kind === "harf") return <ul className="grid sm:grid-cols-2 gap-3">{[pair.a, pair.b].map(char => <LetterCard key={char} char={char} />)}</ul>;
   if (pair.kind === "kelime") {
     return (
-      <ul className="grid grid-cols-2 gap-3">
+      <ul className="grid gap-3">
         {[pair.a, pair.b].map(id => wordById.get(Number(id))!).map(word => (
-          <li key={word.id} className="card-soft p-3 text-center">
-            <Ar word className="block text-4xl">{word.arabic}</Ar>
-            <div className="text-bronze font-medium text-sm">{word.transliteration}</div>
-            <div className="font-bold leading-snug mt-1"><Rich text={word.turkish_meaning} /></div>
-            <p className="text-muted text-sm leading-snug mt-1.5"><Rich text={word.memory_hint} /></p>
-            <div className="flex justify-center mt-2"><Listen compact text={word.arabic} /></div>
+          <li key={word.id} className="card-soft p-3.5">
+            <div className="flex items-center gap-3">
+              <Ar word className="text-4xl min-w-[5rem] text-center">{word.arabic}</Ar>
+              <div className="flex-1 min-w-0"><div className="text-bronze font-medium text-sm">{word.transliteration}</div><div className="font-bold leading-snug"><Rich text={word.turkish_meaning} /></div></div>
+              <Listen compact text={word.arabic} />
+            </div>
+            <AnchorLine word={word} />
           </li>
         ))}
       </ul>

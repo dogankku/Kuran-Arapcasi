@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { coverageOf, knownIds, levelProgress, percent, reviewForecast, studiedIds } from "@/lib/learning";
 import { backupFile, lastBackupAt, markBackup, readBackup } from "@/lib/storage";
-import { SKILL_INFO, type SkillState } from "@/lib/habits";
+import { SKILL_INFO, anchorRates, type SkillState } from "@/lib/habits";
+import { groupTitle } from "@/lib/anchors";
 import { studiedMistakes } from "@/lib/drills";
 import { decisionsOf, habitFacts, reportText, verdictOf } from "@/lib/coach";
 import { planBudget, type PlanItem } from "@/lib/plan";
@@ -84,6 +85,8 @@ function Report({ learner }: { learner: Learner }) {
         </ul>
       </section>
 
+      <Anchors learner={learner} />
+
       <section className="card p-4 sm:p-6">
         <h2 className="text-2xl font-bold mb-3">Çalışma düzenin</h2>
         <Rhythm learner={learner} />
@@ -108,6 +111,31 @@ function Report({ learner }: { learner: Learner }) {
         </section>
       )}
     </div>
+  );
+}
+
+/** Hangi tür hafıza çapası bu öğrencide tutuyor? Tekrar günü gelen kelimelerin cevaplarından ölçülür. */
+function Anchors({ learner }: { learner: Learner }) {
+  const rates = anchorRates(learner.habits);
+  const own = Object.keys(learner.anchors).length;
+  return (
+    <section className="card p-4 sm:p-6">
+      <h2 className="text-2xl font-bold">Hafıza çapaların</h2>
+      {rates.length > 0 ? (
+        <>
+          <p className="text-muted mb-3">Tekrar günü gelen kelimeleri hangi çapayla daha iyi hatırlıyorsun?</p>
+          <ul className="grid gap-3">
+            {rates.map(x => (
+              <li key={x.group}>
+                <div className="flex items-center justify-between gap-2 mb-1"><span className="font-semibold">{groupTitle(x.group)}</span><span className="text-muted text-sm tabular-nums">%{Math.round(x.rate * 100)}</span></div>
+                <Bar value={x.rate * 100} tone={x.rate < 0.75 ? "gold" : undefined} label={groupTitle(x.group)} />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : <p className="text-muted leading-relaxed mt-1">Her kelimenin bir çapası var: Türkçedeki akrabası, ses benzerliği ya da bildiğin bir dua. Tekrarlarda sende hangisinin tuttuğunu izleyip burada göstereceğim.</p>}
+      <a href={own ? "#kelimeler/kartlar/benim" : "#kelimeler/kartlar"} className="btn btn-soft w-full mt-4">{own ? `Kendi yazdığın ${own} çapa` : "Hafıza kartlarını aç"}</a>
+    </section>
   );
 }
 
@@ -317,7 +345,7 @@ function Backup({ learner }: { learner: Learner }) {
     <section className="card p-4 sm:p-6">
       <h2 className="text-2xl font-bold">Kayıt ve yedek</h2>
       <p className="text-muted leading-relaxed mt-1 mb-4">
-        İlerlemen ve hocanın senin hakkındaki notları yalnız bu tarayıcıda durur. Telefonu değiştirmeden ya da tarayıcı verilerini silmeden önce yedek al. {last ? `Son yedek: ${new Date(last).toLocaleDateString("tr-TR")}.` : "Henüz yedek almadın."}
+        İlerlemen, yazdığın çapalar ve hocanın senin hakkındaki notları yalnız bu tarayıcıda durur. Telefonu değiştirmeden ya da tarayıcı verilerini silmeden önce yedek al. {last ? `Son yedek: ${new Date(last).toLocaleDateString("tr-TR")}.` : "Henüz yedek almadın."}
       </p>
       <div className="grid sm:grid-cols-2 gap-2">
         <button type="button" onClick={save} className="btn btn-primary"><Icon name="indir" /> Yedek al</button>
@@ -353,6 +381,7 @@ function About() {
         <li>Kelime kelime kayıtlar, kelime zamanlamaları ve Türkçe kelime anlamları: <a className="underline" href="https://quran.com" target="_blank" rel="noopener noreferrer">Quran.com</a>.</li>
         <li>Ayet kayıtları: <a className="underline" href="https://islamic.network" target="_blank" rel="noopener noreferrer">Islamic Network</a>. Meal: Diyanet İşleri, <a className="underline" href="https://alquran.cloud" target="_blank" rel="noopener noreferrer">Al Quran Cloud</a> üzerinden.</li>
         <li>Okuma denetimi: <a className="underline" href="https://tilawa.dev" target="_blank" rel="noopener noreferrer">Tilawa</a>.</li>
+        <li>Resmi çizilmemiş hafıza kartlarındaki simgeler: <a className="underline" href="https://game-icons.net" target="_blank" rel="noopener noreferrer">game-icons.net</a> (Lorc, Delapouite ve katkıda bulunanlar, CC BY 3.0); renkleri değiştirildi.</li>
       </ul>
       <details className="mt-3">
         <summary className="text-leaf font-medium min-h-9 flex items-center gap-1.5">Sürüm {APP_VERSION} · {BUILD_DATE} <span className="chevron"><Icon name="asagi" /></span></summary>
